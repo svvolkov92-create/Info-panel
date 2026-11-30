@@ -401,6 +401,33 @@ class Storage {
     }
   }
 
+  bool? _hadSysMenu;
+
+  /// Кнопки окна («свернуть», «развернуть», «закрыть») у панели-виджета.
+  /// Акрил и слюда в Windows 11 растягивают рамку окна на всю панель, и система рисует эти кнопки
+  /// поверх шапки — поэтому при эффекте их убираем (снимаем WS_SYSMENU) и перерисовываем рамку.
+  void setCaptionButtons(bool show) {
+    if (!Platform.isWindows) return;
+    try {
+      final self = _selfHwnd();
+      if (self == 0) return;
+      final getL = _u.lookupFunction<IntPtr Function(IntPtr, Int32), int Function(int, int)>('GetWindowLongPtrW');
+      final setL = _u.lookupFunction<IntPtr Function(IntPtr, Int32, IntPtr), int Function(int, int, int)>('SetWindowLongPtrW');
+      const gwlStyle = -16, wsSysMenu = 0x80000;
+      final style = getL(self, gwlStyle);
+      _hadSysMenu ??= style & wsSysMenu != 0;
+      final want = show && _hadSysMenu! ? style | wsSysMenu : style & ~wsSysMenu;
+      if (want == style) return;
+      setL(self, gwlStyle, want);
+      final setPos = _u.lookupFunction<Int32 Function(IntPtr, IntPtr, Int32, Int32, Int32, Int32, Uint32),
+          int Function(int, int, int, int, int, int, int)>('SetWindowPos');
+      const noSize = 0x1, noMove = 0x2, noZ = 0x4, noAct = 0x10, frame = 0x20;
+      setPos(self, 0, 0, 0, 0, 0, noSize | noMove | noZ | noAct | frame);
+    } catch (e, st) {
+      logError('Не удалось убрать кнопки окна:\n$e\n$st');
+    }
+  }
+
   void _setPos(int hwnd, int x, int y, int w, int h) {
     final setPos = _u.lookupFunction<Int32 Function(IntPtr, IntPtr, Int32, Int32, Int32, Int32, Uint32),
         int Function(int, int, int, int, int, int, int)>('SetWindowPos');

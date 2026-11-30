@@ -41,6 +41,7 @@ class Storage {
   void setAutostart(bool on) {}
 
   bool embedInDesktop() => false;
+  void setCaptionButtons(bool show) {}
   void releaseFromDesktop() {}
 
   Object pack(String s) => s;

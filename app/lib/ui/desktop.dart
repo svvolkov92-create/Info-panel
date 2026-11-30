@@ -160,6 +160,8 @@ class DesktopWindow with WindowListener {
       final on = backdropActive;
       await windowManager.setBackgroundColor(on ? Colors.transparent : C.bg);
       await setBackdrop(on ? '${m.s['ui_backdrop']}' : 'none', tint: C.bg.withValues(alpha: 0.15), dark: true);
+      // у виджета нет рамки, а эффект её растягивает — системные кнопки окна вылезают поверх шапки
+      if (widgetMode && !embedded) m.storage.setCaptionButtons(!on);
     } catch (e, st) {
       m.storage.logError('Фон окна (акрил/слюда) не включился:\n$e\n$st');
     }
