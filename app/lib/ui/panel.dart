@@ -250,7 +250,7 @@ class BlockCard extends StatelessWidget {
     return Container(
       margin: EdgeInsets.only(bottom: gap),
       padding: compact ? const EdgeInsets.fromLTRB(8, 5, 10, 7) : const EdgeInsets.fromLTRB(10, 8, 12, 10),
-      decoration: BoxDecoration(color: C.card, borderRadius: BorderRadius.circular(C.cardRadius)),
+      decoration: BoxDecoration(color: C.block, borderRadius: BorderRadius.circular(C.cardRadius)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         InkWell(
           onTap: () => m.toggleCollapsed(blockKey),

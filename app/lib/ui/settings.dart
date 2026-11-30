@@ -101,7 +101,26 @@ class SettingsDialog extends StatelessWidget {
                         Pill('Обычно', layer == 'normal', () => desk?.setLayer('normal')),
                         Pill('Поверх всех окон', layer == 'top', () => desk?.setLayer('top')),
                       ]),
-                      slider('Непрозрачность', numOf('alpha', 1), 0.3, 1, 14, '${(numOf('alpha', 1) * 100).round()} %', (v) => desk?.setOpacity(v)),
+                      const SizedBox(height: 8),
+                      Text('Фон окна', style: T.small),
+                      const SizedBox(height: 4),
+                      Wrap(children: [
+                        Pill('Сплошной', '${s['ui_backdrop']}' == 'none' || s['ui_backdrop'] == null, () => desk?.setBackdropKind('none')),
+                        if (DesktopWindow.acrylicSupported)
+                          Pill('Акрил — размытие того, что за панелью', s['ui_backdrop'] == 'acrylic', () => desk?.setBackdropKind('acrylic')),
+                        if (DesktopWindow.micaSupported)
+                          Pill('Слюда — оттенок обоев', s['ui_backdrop'] == 'mica', () => desk?.setBackdropKind('mica')),
+                      ]),
+                      if (!DesktopWindow.micaSupported)
+                        Text('Слюда есть только в Windows 11${DesktopWindow.acrylicSupported ? '' : ', акрил — в Windows 10 начиная с версии 1803'}.',
+                            style: T.tiny.copyWith(color: C.faint)),
+                      if (desk?.backdropActive ?? false)
+                        slider('Плотность фона', numOf('ui_glass', 0.55), 0.1, 0.95, 17, '${(numOf('ui_glass', 0.55) * 100).round()} %',
+                            (v) => m.setSetting('ui_glass', (v * 20).round() / 20))
+                      else if (layer == 'desktop' && s['ui_backdrop'] != 'none' && s['ui_backdrop'] != null)
+                        Text('Под ярлыками акрил и слюда не работают — фон сплошной.', style: T.tiny.copyWith(color: C.faint))
+                      else
+                        slider('Непрозрачность', numOf('alpha', 1), 0.3, 1, 14, '${(numOf('alpha', 1) * 100).round()} %', (v) => desk?.setOpacity(v)),
                     ],
                     slider('Масштаб', numOf('ui_scale', 0.85), 0.6, 1.4, 16, '${(numOf('ui_scale', 0.85) * 100).round()} %',
                         (v) => m.setSetting('ui_scale', (v * 20).round() / 20)),

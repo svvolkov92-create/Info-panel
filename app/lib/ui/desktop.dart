@@ -7,6 +7,7 @@ import 'package:screen_retriever/screen_retriever.dart';
 import 'package:window_manager/window_manager.dart';
 
 import '../core/model.dart';
+import 'backdrop.dart';
 import 'theme.dart';
 
 /// Панель на ПК: окно без рамки (виджет) или обычное окно. В браузере (демо) — ничего этого нет.
@@ -32,13 +33,14 @@ class DesktopWindow with WindowListener {
 
   Future<void> init() async {
     await windowManager.ensureInitialized();
+    await initBackdrop();
     final widget = widgetMode;
     final options = WindowOptions(
       size: widget ? const Size(340, 860) : const Size(980, 760),
       minimumSize: const Size(240, 240),
       skipTaskbar: widget,
       titleBarStyle: widget ? TitleBarStyle.hidden : TitleBarStyle.normal,
-      backgroundColor: C.bg,
+      backgroundColor: backdropActive ? Colors.transparent : C.bg,
       title: 'Информационная панель',
     );
     await windowManager.waitUntilReadyToShow(options, () async {
@@ -46,6 +48,7 @@ class DesktopWindow with WindowListener {
       await _applyBounds();
       await applyLayer();
       await windowManager.show();
+      await applyBackdrop();
       if (!widget) await windowManager.focus();
     });
     windowManager.addListener(this);
@@ -117,6 +120,7 @@ class DesktopWindow with WindowListener {
       await windowManager.setAlwaysOnTop(false);
       await windowManager.setAlwaysOnBottom(false);
       await windowManager.setOpacity(1); // под ярлыками полупрозрачность невозможна
+      await setBackdrop('none', tint: C.bg, dark: true);
       embedded = m.storage.embedInDesktop();
       if (!embedded) {
         m.s['ui_layer'] = 'bottom';
@@ -135,7 +139,36 @@ class DesktopWindow with WindowListener {
     }
     await windowManager.setAlwaysOnTop(layer == 'top');
     await windowManager.setAlwaysOnBottom(layer == 'bottom');
-    await windowManager.setOpacity(((m.s['alpha'] as num?) ?? 1).toDouble().clamp(0.3, 1.0));
+    await windowManager.setOpacity(backdropActive ? 1 : ((m.s['alpha'] as num?) ?? 1).toDouble().clamp(0.3, 1.0));
+    await applyBackdrop();
+  }
+
+  /// Какие эффекты фона есть в этой Windows: акрил — с Windows 10 1803, слюда — с Windows 11.
+  static final int build = windowsBuild();
+  static bool get acrylicSupported => build >= 17134;
+  static bool get micaSupported => build >= 22000;
+
+  /// Акрил или слюда включены и работают (под ярлыками эффект невозможен).
+  bool get backdropActive {
+    final kind = m.s['ui_backdrop'];
+    if (embedded || m.s['ui_layer'] == 'desktop') return false;
+    return (kind == 'acrylic' && acrylicSupported) || (kind == 'mica' && micaSupported);
+  }
+
+  Future<void> applyBackdrop() async {
+    try {
+      final on = backdropActive;
+      await windowManager.setBackgroundColor(on ? Colors.transparent : C.bg);
+      await setBackdrop(on ? '${m.s['ui_backdrop']}' : 'none', tint: C.bg.withValues(alpha: 0.15), dark: true);
+    } catch (e, st) {
+      m.storage.logError('Фон окна (акрил/слюда) не включился:\n$e\n$st');
+    }
+  }
+
+  Future<void> setBackdropKind(String kind) async {
+    m.setSetting('ui_backdrop', kind);
+    if (backdropActive) await windowManager.setOpacity(1);
+    await applyLayer();
   }
 
   /// Не видно панель под ярлыками — сама вернётся через 15 секунд.
@@ -164,7 +197,7 @@ class DesktopWindow with WindowListener {
 
   Future<void> setOpacity(double v) async {
     m.setSetting('alpha', v);
-    if (!embedded) await windowManager.setOpacity(v);
+    if (!embedded && !backdropActive) await windowManager.setOpacity(v);
   }
 
   Future<void> setLayer(String layer) async {

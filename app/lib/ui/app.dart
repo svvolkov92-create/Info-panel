@@ -36,7 +36,8 @@ class _PanelAppState extends State<PanelApp> {
   @override
   void initState() {
     super.initState();
-    C.apply('${widget.m.s['ui_theme']}');
+    final (key, glass) = _wanted();
+    C.apply(key, glass: glass);
     widget.m.addListener(_checkTheme);
   }
 
@@ -46,13 +47,20 @@ class _PanelAppState extends State<PanelApp> {
     super.dispose();
   }
 
+  (String, double?) _wanted() {
+    final s = widget.m.s;
+    final key = '${s['ui_theme']}';
+    final glassOn = widget.desk?.backdropActive ?? false;
+    return (palettes.containsKey(key) ? key : 'classic', glassOn ? ((s['ui_glass'] as num?) ?? 0.55).toDouble() : null);
+  }
+
   /// Смена темы: цвета берутся из C при построении, поэтому перестраиваем всё дерево,
   /// включая открытые окна (настройки), — без перезапуска и без потери их состояния.
   void _checkTheme() {
-    final key = '${widget.m.s['ui_theme']}';
-    final want = palettes.containsKey(key) ? key : 'classic';
-    if (want == C.name || !mounted) return;
-    C.apply(want);
+    final (want, glass) = _wanted();
+    if ((want == C.name && glass == C.glass) || !mounted) return;
+    C.apply(want, glass: glass);
+    widget.desk?.applyBackdrop();
     void rebuild(Element e) {
       e.markNeedsBuild();
       e.visitChildren(rebuild);
@@ -71,7 +79,7 @@ class _PanelAppState extends State<PanelApp> {
         return MaterialApp(
           title: 'Информационная панель',
           debugShowCheckedModeBanner: false,
-          theme: _themes['${C.name}/$compact'] ??= buildTheme(compact: compact),
+          theme: _themes['${C.name}/$compact/${C.glass}'] ??= buildTheme(compact: compact),
           locale: const Locale('ru'),
           builder: (context, child) => Scope(
             m: m,
@@ -252,7 +260,7 @@ class _HomeState extends State<Home> {
       autofocus: true,
       onKeyEvent: _onKey,
       child: Scaffold(
-        backgroundColor: C.bg,
+        backgroundColor: C.window,
         body: Stack(children: [
           Positioned.fill(child: PanelView(desk: desk)),
           if (desk != null && desk.widgetMode) Positioned.fill(child: ResizeGrips(desk: desk)),

@@ -234,4 +234,14 @@ void main() {
     await tester.pump(const Duration(seconds: 10));
     m.dispose();
   });
+
+  test('акрил/слюда: полупрозрачны только фон окна и блоков', () {
+    C.apply('ember', glass: 0.5);
+    expect(C.window.a, closeTo(0.5, 0.01));
+    expect(C.block.a, closeTo(0.75, 0.01));
+    expect(C.bg.a, 1); // окна настроек, карточки и поля остаются сплошными
+    C.apply('classic');
+    expect(C.window, C.bg);
+    expect(C.glass, isNull);
+  });
 }

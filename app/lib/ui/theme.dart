@@ -67,7 +67,15 @@ class C {
   static List<Color> heat = palettes['classic']!.heat;
   static double cardRadius = 8;
 
-  static void apply(String? key) {
+  /// Фон окна и блоков панели. При акриле/слюде они полупрозрачные, остальное (окна, поля) — сплошное.
+  static Color window = palettes['classic']!.bg;
+  static Color block = palettes['classic']!.card;
+
+  /// Плотность подложки при акриле/слюде (0..1) или null — обычный сплошной фон.
+  static double? glass;
+
+  static void apply(String? key, {double? glass}) {
+    C.glass = glass;
     final p = palettes[key] ?? palettes['classic']!;
     name = palettes.containsKey(key) ? key! : 'classic';
     bg = p.bg;
@@ -86,6 +94,8 @@ class C {
     tags = p.tags;
     heat = p.heat;
     cardRadius = p.cardRadius;
+    window = glass == null ? bg : bg.withValues(alpha: glass);
+    block = glass == null ? card : card.withValues(alpha: (glass + 0.25).clamp(0.0, 1.0));
   }
 }
 
