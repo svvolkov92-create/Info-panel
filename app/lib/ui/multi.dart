@@ -208,7 +208,7 @@ Future<bool> runBlockWindowIfAny(Widget Function(PanelModel m, DesktopWindow des
         step('показываю');
         m.reloadFromDisk();
         await desk.showBlock();
-        settleUntil = DateTime.now().add(const Duration(seconds: 3));
+        settleUntil = DateTime.now().add(const Duration(seconds: 4));
         step('показано');
         return true;
       case 'visible':
@@ -229,7 +229,7 @@ Future<bool> runBlockWindowIfAny(Widget Function(PanelModel m, DesktopWindow des
   runApp(app(m, desk));
   step('интерфейс запущен');
   WidgetsBinding.instance.addPostFrameCallback((_) {
-    settleUntil = DateTime.now().add(const Duration(seconds: 3));
+    settleUntil = DateTime.now().add(const Duration(seconds: 4));
     step('первый кадр нарисован');
   });
   Timer(const Duration(seconds: 2), () => step('живо через 2 с'));
