@@ -113,9 +113,21 @@ class DesktopWindow with WindowListener {
     _ctPoll?.cancel();
     await _saveBounds();
     m.flushSave();
+    if (hasBlockWindows) {
+      // С окнами блоков обычный выход роняет Flutter при разборе движков (проверено на Windows):
+      // данные уже записаны — убираем значок из трея и завершаем процесс сразу.
+      await beforeExit?.call();
+      m.storage.terminate();
+    }
     await windowManager.setPreventClose(false);
     await windowManager.destroy();
   }
+
+  /// Были ли открыты окна откреплённых блоков (тогда выход — через завершение процесса).
+  static bool hasBlockWindows = false;
+
+  /// Что сделать перед завершением процесса (убрать значок из трея).
+  Future<void> Function()? beforeExit;
 
   /// Сквозные клики: щелчки проходят сквозь панель на рабочий стол; с зажатым Ctrl панель снова кликабельна.
   Future<void> setClickThrough(bool on) async {
@@ -254,6 +266,7 @@ class DesktopWindow with WindowListener {
 
   Future<void> restart() async {
     m.flushSave();
+    await beforeExit?.call();
     await m.storage.relaunch();
   }
 

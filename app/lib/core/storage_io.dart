@@ -171,6 +171,17 @@ class Storage {
   /// Перезапуск программы (после смены режима «виджет / окно»).
   Future<void> relaunch() async {
     await Process.start(Platform.resolvedExecutable, ['--restart'], mode: ProcessStartMode.detached);
+    terminate();
+  }
+
+  /// Завершить процесс сразу, без разбора движков Flutter (с несколькими окнами он падает).
+  /// Вызывать только когда данные уже записаны.
+  Never terminate() {
+    if (Platform.isWindows) {
+      final k32 = DynamicLibrary.open('kernel32.dll');
+      final current = k32.lookupFunction<IntPtr Function(), int Function()>('GetCurrentProcess');
+      k32.lookupFunction<Int32 Function(IntPtr, Uint32), int Function(int, int)>('TerminateProcess')(current(), 0);
+    }
     exit(0);
   }
 

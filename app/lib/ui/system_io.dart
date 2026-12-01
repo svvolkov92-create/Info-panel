@@ -27,6 +27,10 @@ class SystemIntegration with TrayListener {
       trayManager.addListener(this);
       _tray = true;
       desk!.hasTray = true;
+      desk!.beforeExit = () async {
+        _tray = false;
+        await trayManager.destroy();
+      };
     } catch (e) {
       m.storage.logError('Трей не запустился: $e');
     }

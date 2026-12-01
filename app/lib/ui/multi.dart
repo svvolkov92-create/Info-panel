@@ -131,6 +131,7 @@ class MultiWindows {
         arguments: jsonEncode({'type': 'block', 'key': key, 'main': _self!.windowId, 'trace': trace}),
       ));
       _open[key] = c;
+      DesktopWindow.hasBlockWindows = true;
       if (!m.isDetached(key)) _reconcile(); // пока открывали, блок успели вернуть
     } catch (e, st) {
       lastError = '$e';

@@ -42,6 +42,7 @@ class Storage {
 
   bool embedInDesktop() => false;
   void setCaptionButtons(bool show) {}
+  Never terminate() => throw UnsupportedError('terminate');
   void releaseFromDesktop() {}
 
   Object pack(String s) => s;
