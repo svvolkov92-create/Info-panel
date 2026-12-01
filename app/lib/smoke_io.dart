@@ -69,9 +69,6 @@ Future<void> runSmoke(String out, PanelModel m, DesktopWindow desk, MultiWindows
     m.detachBlock('notes', [80, 80, 320, 380]);
     r['shown_again'] = await waitFor(() async => await multi.query('notes', 'visible') == 'true' ? true : null, seconds: 10);
     step('окно показано снова: ${r['shown_again']}');
-    step('жду 5 с без действий');
-    await Future<void>.delayed(const Duration(seconds: 5));
-    step('ожидание прошло');
     m.attachBlock('notes');
     step('второй возврат');
     await Future<void>.delayed(const Duration(seconds: 2));

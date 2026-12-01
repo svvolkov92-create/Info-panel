@@ -183,6 +183,14 @@ Future<bool> runBlockWindowIfAny(Widget Function(PanelModel m, DesktopWindow des
     });
   };
   final desk = DesktopWindow(m, blockKey: key);
+  // Убирать окно сразу после того, как оно нарисовалось, нельзя: движок Flutter падает
+  // (самопроверка на Windows). Ждём, пока окно «устоится», — пара секунд после показа.
+  var settleUntil = DateTime.now().add(const Duration(days: 1)); // до первого кадра
+  Future<void> settle() async {
+    final wait = settleUntil.difference(DateTime.now());
+    if (wait > Duration.zero) await Future<void>.delayed(wait > const Duration(seconds: 10) ? const Duration(seconds: 10) : wait);
+  }
+
   await self.setWindowMethodHandler((call) async {
     switch (call.method) {
       case 'reload':
@@ -192,6 +200,7 @@ Future<bool> runBlockWindowIfAny(Widget Function(PanelModel m, DesktopWindow des
         return true;
       case 'hide':
         step('прячу');
+        await settle();
         await desk.quit();
         step('спрятано');
         return true;
@@ -199,6 +208,7 @@ Future<bool> runBlockWindowIfAny(Widget Function(PanelModel m, DesktopWindow des
         step('показываю');
         m.reloadFromDisk();
         await desk.showBlock();
+        settleUntil = DateTime.now().add(const Duration(seconds: 3));
         step('показано');
         return true;
       case 'visible':
@@ -218,7 +228,10 @@ Future<bool> runBlockWindowIfAny(Widget Function(PanelModel m, DesktopWindow des
   m.start();
   runApp(app(m, desk));
   step('интерфейс запущен');
-  WidgetsBinding.instance.addPostFrameCallback((_) => step('первый кадр нарисован'));
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    settleUntil = DateTime.now().add(const Duration(seconds: 3));
+    step('первый кадр нарисован');
+  });
   Timer(const Duration(seconds: 2), () => step('живо через 2 с'));
   return true;
 }
