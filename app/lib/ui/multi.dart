@@ -26,6 +26,9 @@ class MultiWindows {
   /// Последняя ошибка — для проверки и журнала.
   String? lastError;
 
+  /// Самопроверка: окна блоков пишут в журнал каждый шаг запуска.
+  bool trace = false;
+
   bool get ready => _self != null;
   Set<String> get openBlocks => _open.keys.toSet();
 
@@ -104,7 +107,7 @@ class MultiWindows {
     try {
       final c = await WindowController.create(WindowConfiguration(
         hiddenAtLaunch: true,
-        arguments: jsonEncode({'type': 'block', 'key': key, 'main': _self!.windowId}),
+        arguments: jsonEncode({'type': 'block', 'key': key, 'main': _self!.windowId, 'trace': trace}),
       ));
       _open[key] = c;
       if (!m.isDetached(key)) _reconcile(); // пока открывали, блок успели вернуть
@@ -137,11 +140,19 @@ Future<bool> runBlockWindowIfAny(Widget Function(PanelModel m, DesktopWindow des
   }
   if (args['type'] != 'block') return false;
   final key = '${args['key']}';
+  final trace = Storage();
+  final debug = args['trace'] == true;
+  void step(String s) {
+    if (debug) trace.logError('окно блока $key: $s');
+  }
+
+  step('старт');
   Storage.windowTitle = 'Информационная панель — ${blockNames[key] ?? key}';
   final m = PanelModel()
     ..replica = true
     ..saveDelay = const Duration(milliseconds: 150);
   m.load();
+  step('данные прочитаны');
   final main = WindowController.fromWindowId('${args['main']}');
   m.onSaved = () {
     main.invokeMethod('saved', self.windowId).catchError((Object e) {
@@ -167,8 +178,11 @@ Future<bool> runBlockWindowIfAny(Widget Function(PanelModel m, DesktopWindow des
     }
     return null;
   });
+  step('обработчик установлен');
   await desk.init();
+  step('окно готово');
   m.start();
   runApp(app(m, desk));
+  step('интерфейс запущен');
   return true;
 }

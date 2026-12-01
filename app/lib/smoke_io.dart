@@ -12,6 +12,8 @@ import 'ui/multi.dart';
 /// правки доходят из главного окна в окно блока и обратно, окно закрывается при возврате блока.
 Future<void> runSmoke(String out, PanelModel m, DesktopWindow desk, MultiWindows multi) async {
   final r = <String, Object?>{'multi_ready': multi.ready};
+  multi.trace = true;
+  void step(String s) => m.storage.logError('проверка: $s');
   Future<T?> waitFor<T>(Future<T?> Function() f, {int seconds = 20}) async {
     final end = DateTime.now().add(Duration(seconds: seconds));
     while (DateTime.now().isBefore(end)) {
@@ -29,12 +31,16 @@ Future<void> runSmoke(String out, PanelModel m, DesktopWindow desk, MultiWindows
       await Future<void>.delayed(const Duration(milliseconds: 700));
     }
     r['backdrop'] = 'ok';
+    step('фон проверен');
     r['windows_before'] = await multi.windowCount();
 
+    step('открепляю блок');
     m.detachBlock('notes', [60, 60, 320, 380]);
+    step('блок откреплён, жду окно');
     final first = await waitFor(() => multi.query('notes', 'state'));
     r['block_state'] = first;
     r['windows_detached'] = await multi.windowCount();
+    step('окно ответило: $first');
 
     // главное окно → окно блока
     m.addTask('проверка связи');
