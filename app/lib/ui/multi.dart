@@ -201,7 +201,7 @@ Future<bool> runBlockWindowIfAny(Widget Function(PanelModel m, DesktopWindow des
         step('показано');
         return true;
       case 'visible':
-        return '${await windowManager.isVisible()}';
+        return '${!desk.parked && await windowManager.isVisible()}';
       case 'state':
         return jsonEncode({'key': key, 'tasks': m.tasks.length, 'notes': m.allNotes.length});
       case 'smoke_add':

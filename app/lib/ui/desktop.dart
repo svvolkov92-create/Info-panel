@@ -74,7 +74,10 @@ class DesktopWindow with WindowListener {
   }
 
   /// Окно блока снова нужно: место берём из сохранённого, показываем.
+  bool parked = false;
+
   Future<void> showBlock() async {
+    parked = false;
     await _applyBounds();
     await applyLayer();
     await windowManager.show();
@@ -97,10 +100,13 @@ class DesktopWindow with WindowListener {
 
   Future<void> quit() async {
     if (isBlock) {
-      // Окно блока не закрываем, а прячем: destroy() завершает всё приложение, а закрытие окна
-      // с отдельным движком роняет Flutter. Спрятанное окно снова покажется, если блок открепят опять.
+      // Окно блока не закрываем и не прячем, а уводим за пределы экрана: destroy() завершает всё
+      // приложение, а закрытие или скрытие окна с отдельным движком роняет Flutter (проверено на Windows).
+      // Без значка на панели задач и вне экрана его не видно; если блок открепят снова — вернётся на место.
       _boundsTimer?.cancel();
-      await windowManager.hide();
+      parked = true;
+      await windowManager.setAlwaysOnTop(false);
+      await windowManager.setPosition(const Offset(-32000, -32000));
       return;
     }
     _boundsTimer?.cancel();
@@ -252,7 +258,7 @@ class DesktopWindow with WindowListener {
   }
 
   Future<void> _saveBounds() async {
-    if (_room > 0) return;
+    if (_room > 0 || parked) return;
     final r = await windowManager.getBounds();
     final b = [r.left.roundToDouble(), r.top.roundToDouble(), r.width.roundToDouble(), r.height.roundToDouble()];
     if (isBlock) {
