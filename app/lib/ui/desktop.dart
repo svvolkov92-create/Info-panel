@@ -199,7 +199,6 @@ class DesktopWindow with WindowListener {
   }
 
   Future<void> setBackdropKind(String kind) async {
-    m.storage.logError('фон: $kind');
     m.setSetting('ui_backdrop', kind);
     if (backdropActive) await windowManager.setOpacity(1);
     await applyLayer();

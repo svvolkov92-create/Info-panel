@@ -140,6 +140,10 @@ class SettingsDialog extends StatelessWidget {
                         ),
                         const SizedBox(width: 8),
                         Expanded(child: Text(blockNames[k] ?? k, style: T.small)),
+                        if (m.isDetached(k))
+                          Btn('на столе — вернуть', () => m.attachBlock(k), size: 11, pad: 4)
+                        else if (Scope.of(context).actions.canDetach)
+                          IconBtn(Icons.open_in_new, 'Открепить на рабочий стол', () => Scope.of(context).actions.detachBlock(k), size: 13),
                         IconBtn(Icons.arrow_upward, 'Выше', () => m.moveBlock(k, -1), size: 13),
                         IconBtn(Icons.arrow_downward, 'Ниже', () => m.moveBlock(k, 1), size: 13),
                       ]),

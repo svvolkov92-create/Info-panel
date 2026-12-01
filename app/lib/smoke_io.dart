@@ -27,6 +27,7 @@ Future<void> runSmoke(String out, PanelModel m, DesktopWindow desk, MultiWindows
   try {
     await Future<void>.delayed(const Duration(seconds: 2));
     for (final kind in ['acrylic', 'mica', 'none']) {
+      step('фон: $kind');
       await desk.setBackdropKind(kind);
       await Future<void>.delayed(const Duration(milliseconds: 700));
     }
