@@ -69,12 +69,16 @@ Future<void> runSmoke(String out, PanelModel m, DesktopWindow desk, MultiWindows
     r['shown_again'] = await waitFor(() async => await multi.query('notes', 'visible') == 'true' ? true : null, seconds: 10);
     step('окно показано снова: ${r['shown_again']}');
     m.attachBlock('notes');
+    step('второй возврат');
     await Future<void>.delayed(const Duration(seconds: 2));
+    step('пауза прошла');
     r['windows_after'] = await multi.windowCount();
+    step('окон: ${r['windows_after']}');
   } catch (e, st) {
     r['error'] = '$e\n$st';
   }
   r['last_error'] = multi.lastError;
+  step('пишу результат');
   File(out).writeAsStringSync(const JsonEncoder.withIndent('  ').convert(r));
   m.flushSave();
   exit(0);

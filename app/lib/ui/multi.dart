@@ -190,11 +190,15 @@ Future<bool> runBlockWindowIfAny(Widget Function(PanelModel m, DesktopWindow des
         step('перечитал');
         return true;
       case 'hide':
-        unawaited(desk.quit());
+        step('прячу');
+        await desk.quit();
+        step('спрятано');
         return true;
       case 'show':
+        step('показываю');
         m.reloadFromDisk();
-        unawaited(desk.showBlock());
+        await desk.showBlock();
+        step('показано');
         return true;
       case 'visible':
         return '${await windowManager.isVisible()}';
