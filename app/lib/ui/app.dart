@@ -7,6 +7,7 @@ import '../core/core.dart';
 import '../core/model.dart';
 import 'desktop.dart';
 import 'gtd.dart';
+import 'notes.dart';
 import 'panel.dart';
 import 'scope.dart';
 import 'settings.dart';
@@ -297,6 +298,17 @@ class AppActions implements PanelActions {
   @override
   void openGtd(BuildContext context, String view) => _show(context, const Size(680, 760), () => GtdWindow(view: view));
 
+  /// Заметки: в широком окне — раздел слева (менеджер), в виджете — отдельное окно.
+  @override
+  void openNotes(BuildContext context, String? id) {
+    final w = MediaQuery.sizeOf(context).width;
+    if (w >= 860 && (desk == null || !desk!.widgetMode || w >= 900)) {
+      m.openNote(id);
+      return;
+    }
+    _show(context, const Size(760, 760), () => NotesWindow(initial: id));
+  }
+
   @override
   void openSearch(BuildContext context) => _show(context, const Size(540, 620), () => const SearchWindow());
 
@@ -457,7 +469,16 @@ Json demoData(DateTime now) {
       {'id': 'g2', 'text': 'Запустить рассылку', 'done': true},
     ]},
     'events': [{'id': 'e1', 'title': 'Отпуск', 'date': d(12)}],
-    'notes': 'Пароль от Wi-Fi у Марины\nhttps://isdayoff.ru',
+    'note_list': [
+      {'id': 'n1', 'pinned': true, 'created': '${d(-3)} 10:00', 'updated': '${d(0)} 08:40',
+        'text': 'На сегодня\n[x] Позвонить в банк\n[ ] Забрать посылку\n[ ] Купить корм коту\nПароль от Wi-Fi у Марины'},
+      {'id': 'n2', 'created': '${d(-10)} 18:00', 'updated': '${d(-1)} 21:15',
+        'text': '# Отпуск в феврале\nКуда: Алтай или [[Байкал]]\n- билеты брать за месяц\n- страховка\n#путешествия #семья'},
+      {'id': 'n3', 'created': '${d(-6)} 12:00', 'updated': '${d(-2)} 12:30',
+        'text': 'Байкал\nЛёд стоит с конца января. Листвянка, Ольхон.\nhttps://baikal.ru\n#путешествия'},
+      {'id': 'n4', 'created': '${d(-20)} 09:00', 'updated': '${d(-4)} 09:10',
+        'text': 'Идеи для рассылки\n[ ] итоги года\n[ ] опрос подписчиков\n#работа'},
+    ],
     'settings': {'review': false},
   };
 }

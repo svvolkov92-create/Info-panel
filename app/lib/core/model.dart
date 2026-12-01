@@ -8,6 +8,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 
 import 'core.dart';
+import 'notes.dart';
 import 'storage.dart';
 
 typedef Json = Map<String, dynamic>;
@@ -72,6 +73,8 @@ class PanelModel extends ChangeNotifier {
   final Storage storage;
   final bool network; // false — без загрузки производственного календаря (тесты)
   final DateTime Function() _now;
+
+  DateTime clockNow() => _now();
 
   Json data = {};
   Json get s => data['settings'] as Json;
@@ -182,6 +185,7 @@ class PanelModel extends ChangeNotifier {
     today = dayOnly(_now());
     selected = today;
     viewMonth = DateTime(today.year, today.month);
+    migrateNotes();
     carryOverTasks();
     _committed = _undoState();
     fetchProdcal(today.year);
@@ -1113,11 +1117,6 @@ class PanelModel extends ChangeNotifier {
     touch();
   }
 
-  void setNotes(String text) {
-    data['notes'] = text;
-    save();
-  }
-
   // ===================== производственный календарь =====================
   Future<void> fetchProdcal(int year) async {
     if (s['prod_cal'] != true || (data['prodcal'] as Json).containsKey('$year') || _fetching.contains(year)) return;
@@ -1504,7 +1503,18 @@ class PanelModel extends ChangeNotifier {
       ].join('\n').toLowerCase();
 
   // ===================== GTD =====================
-  /// Раздел в режиме окна: 'panel' — обычная панель, иначе раздел GTD.
+  /// Какую заметку открыть в разделе «Заметки» (номер меняется — менеджер открывается заново).
+  String? noteOpen;
+  int noteOpenSeq = 0;
+
+  void openNote(String? id) {
+    noteOpen = id;
+    noteOpenSeq++;
+    gtdView = 'notes';
+    notifyListeners();
+  }
+
+  /// Раздел в режиме окна: 'panel' — обычная панель, 'notes' — заметки, иначе раздел GTD.
   String gtdView = 'panel';
 
   void setGtdView(String v) {

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/core.dart';
 import '../core/model.dart';
+import '../core/notes.dart';
 import 'scope.dart';
 import 'task_menu.dart';
 import 'theme.dart';
@@ -58,12 +59,14 @@ class GtdRail extends StatelessWidget {
     final stuck = m.projectsBy('active').where((p) => m.projectStuck(p['id'] as String)).length;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       item('panel', 'Панель', Icons.dashboard_outlined),
+      item('notes', 'Заметки', Icons.sticky_note_2_outlined, count: m.notes().length),
       const SizedBox(height: 6),
-      for (final (key, label, icon) in gtdViews)
+      if (m.s['gtd'] != false)
+        for (final (key, label, icon) in gtdViews)
         item(key, label, icon,
             count: key == 'process' ? null : gtdCount(m, key),
             countColor: key == 'inbox' ? C.accent : (key == 'projects' && stuck > 0 ? C.warn : null)),
-      if (m.s['gtd_review_week'] != weekKey(m.today) && m.today.weekday >= 5)
+      if (m.s['gtd'] != false && m.s['gtd_review_week'] != weekKey(m.today) && m.today.weekday >= 5)
         Padding(
           padding: const EdgeInsets.fromLTRB(8, 6, 4, 0),
           child: Text('Обзор этой недели ещё не сделан', style: T.tiny.copyWith(color: C.warn)),

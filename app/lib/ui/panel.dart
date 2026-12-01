@@ -5,9 +5,11 @@ import 'package:window_manager/window_manager.dart' show ResizeEdge;
 
 import '../core/core.dart';
 import '../core/model.dart';
+import '../core/notes.dart';
 import 'blocks.dart';
 import 'desktop.dart';
 import 'gtd.dart';
+import 'notes.dart';
 import 'scope.dart';
 import 'tasks_block.dart';
 import 'theme.dart';
@@ -42,8 +44,15 @@ class PanelView extends StatelessWidget {
       }
       final left = keys.where((k) => !rightColumn.contains(k)).toList();
       final right = keys.where(rightColumn.contains).toList();
-      final gtd = m.s['gtd'] != false && c.maxWidth >= 860;
-      final panel = gtd && m.gtdView != 'panel'
+      // широкое окно: слева разделы (панель, заметки, GTD)
+      final gtd = c.maxWidth >= 860;
+      final view = m.s['gtd'] == false && m.gtdView != 'notes' ? 'panel' : m.gtdView;
+      final panel = gtd && view == 'notes'
+          ? Padding(
+              padding: const EdgeInsets.fromLTRB(4, 2, 12, 12),
+              child: NotesManager(key: ValueKey(m.noteOpenSeq), initial: m.noteOpen),
+            )
+          : gtd && view != 'panel'
           ? Scrollbar(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(4, 2, 12, 16),
@@ -51,7 +60,7 @@ class PanelView extends StatelessWidget {
                   alignment: Alignment.topLeft,
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 760),
-                    child: GtdView(view: m.gtdView, onGo: m.setGtdView),
+                    child: GtdView(view: view, onGo: m.setGtdView),
                   ),
                 ),
               ),
@@ -296,8 +305,9 @@ class BlockCard extends StatelessWidget {
         final g = m.weekGoals();
         return g.isEmpty ? null : '${g.where((x) => x['done'] == true).length} из ${g.length}';
       case 'notes':
-        final first = '${m.data['notes'] ?? ''}'.split('\n').firstWhere((l) => l.trim().isNotEmpty, orElse: () => '');
-        return first.isEmpty ? null : short(first.trim(), 24);
+        final all = m.notes();
+        if (all.isEmpty) return null;
+        return '${short(noteTitle(all.first), 18)}${all.length > 1 ? ' и ещё ${all.length - 1}' : ''}';
       case 'week':
         final total = [for (var i = 0; i < 7; i++) m.loadMinutes(addDays(m.today, i))].fold<int>(0, (a, b) => a + b);
         return total == 0 ? null : fmtEst(total);

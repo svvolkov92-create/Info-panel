@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:desktop_panel/core/core.dart';
 import 'package:desktop_panel/core/model.dart';
+import 'package:desktop_panel/core/notes.dart';
 import 'package:desktop_panel/core/storage.dart';
 import 'package:desktop_panel/ui/app.dart';
 import 'package:desktop_panel/ui/theme.dart';
@@ -243,5 +244,59 @@ void main() {
     C.apply('classic');
     expect(C.window, C.bg);
     expect(C.glass, isNull);
+  });
+
+  testWidgets('заметки: блок в виджете и менеджер в окне', (tester) async {
+    final m = model();
+    await pump(tester, m, const Size(380, 1000));
+    // закреплённая заметка видна в блоке, пункт отмечается щелчком
+    await tester.scrollUntilVisible(find.text('Забрать посылку'), 200, scrollable: find.byType(Scrollable).first);
+    await tester.tap(find.text('Забрать посылку'));
+    await tester.pump();
+    expect('${m.findNote('n1')!['text']}', contains('[x] Забрать посылку'));
+    // окно заметок из блока
+    await tester.tap(find.textContaining('Все заметки ('));
+    await tester.pumpAndSettle();
+    expect(find.text('Отпуск в феврале'), findsOneWidget);
+    await tester.tap(find.text('Отпуск в феврале'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Байкал').first); // [[ссылка]] открывает другую заметку
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Ольхон'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.close).last);
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 10));
+    m.dispose();
+  });
+
+  testWidgets('заметки в окне: метки, новая заметка, корзина', (tester) async {
+    final m = model();
+    await pump(tester, m, const Size(1280, 820));
+    await tester.tap(find.text('Заметки').first);
+    await tester.pumpAndSettle();
+    expect(find.text('#путешествия'), findsWidgets);
+    await tester.tap(find.text('#путешествия').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Идеи для рассылки'), findsNothing);
+    await tester.tap(find.byTooltip('Новая заметка (Ctrl+N)'));
+    await tester.pumpAndSettle();
+    final editor = find.byWidgetPredicate((w) => w is TextField && w.expands);
+    await tester.enterText(editor, 'Список подарков\n[ ] маме\n#путешествия');
+    await tester.pump(const Duration(seconds: 1));
+    final created = m.notes().firstWhere((n) => noteTitle(n) == 'Список подарков');
+    expect(noteTags('${created['text']}'), ['путешествия']);
+    await tester.tap(find.text('Готово'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Пункты → задачи (1)'));
+    await tester.pumpAndSettle();
+    expect(m.tasks.any((t) => (t as Map)['text'] == 'маме'), isTrue);
+    await tester.tap(find.byTooltip('В корзину'));
+    await tester.pumpAndSettle();
+    expect(m.notes(trash: true).single['id'], created['id']);
+    await tester.tap(find.text('Панель'));
+    await tester.pumpAndSettle();
+    expect(find.text('Будущие задачи'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 10));
+    m.dispose();
   });
 }

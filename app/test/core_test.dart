@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:desktop_panel/core/core.dart';
 import 'package:desktop_panel/core/model.dart';
+import 'package:desktop_panel/core/notes.dart';
 import 'package:desktop_panel/core/storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -398,6 +399,53 @@ void main() {
       expect(st.readArchive().map((t) => (t as Map)['id']), ['old', 'old2']);
       expect(m.searchArchive('ещё').single['id'], 'old2');
       m.flushSave();
+    });
+  });
+
+  group('заметки', () {
+    test('старая заметка переезжает в список', () {
+      final m = makeModel(demo: {'tasks': [], 'notes': 'купить хлеб\nhttps://ya.ru'});
+      expect(m.allNotes.length, 1);
+      expect(noteTitle(m.allNotes.single), 'Заметки');
+      expect(m.allNotes.single['pinned'], true);
+      expect(makeModel(demo: {'tasks': [], 'notes': ''}).allNotes, isEmpty);
+    });
+
+    test('метки, поиск, порядок, корзина', () {
+      final m = makeModel();
+      final a = m.addNote('# Отпуск\nвзять #паспорт и #Документы');
+      final b = m.addNote('Рецепт борща\n#еда');
+      expect(noteTitle(m.findNote(a)!), 'Отпуск');
+      expect(noteTags('# Отпуск #работа'), ['работа']); // «# Заголовок» — не метка
+      expect(m.noteTagCounts(), {'документы': 1, 'еда': 1, 'паспорт': 1});
+      expect(m.notes(tag: 'еда').map((n) => n['id']), [b]);
+      expect(m.notes(query: 'ПАСПОРТ').map((n) => n['id']), [a]);
+      m.togglePinNote(a);
+      expect(m.notes().first['id'], a);
+      m.trashNote(b);
+      expect(m.notes().map((n) => n['id']), [a]);
+      expect(m.notes(trash: true).map((n) => n['id']), [b]);
+      m.restoreNote(b);
+      expect(m.notes().length, 2);
+      final empty = m.addNote();
+      m.trashNote(empty);
+      expect(m.findNote(empty), isNull); // пустая удаляется сразу
+    });
+
+    test('чек-лист, задачи из пунктов, ссылки', () {
+      final m = makeModel();
+      final id = m.addNote('Покупки\n[ ] молоко\n- [x] хлеб\n[ ] яйца\nсм. [[Рецепт]]');
+      expect(checkProgress(m.findNote(id)!['text'] as String), (1, 3));
+      m.toggleNoteCheck(id, 1);
+      expect('${m.findNote(id)!['text']}'.split('\n')[1], '[x] молоко');
+      m.toggleNoteCheck(id, 2);
+      expect('${m.findNote(id)!['text']}'.split('\n')[2], '- [ ] хлеб');
+      final before = m.tasks.length;
+      expect(m.noteToTasks(id), 2); // хлеб и яйца
+      expect(m.tasks.length, before + 2);
+      final r = m.addNote('рецепт\nсвёкла');
+      expect(m.noteByTitle('Рецепт')!['id'], r);
+      expect(m.backlinks(r).map((n) => n['id']), [id]);
     });
   });
 }

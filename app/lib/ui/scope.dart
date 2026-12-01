@@ -23,6 +23,7 @@ abstract class PanelActions {
   void openWeek(BuildContext context, {DateTime? start});
   void openMatrix(BuildContext context);
   void openGtd(BuildContext context, String view);
+  void openNotes(BuildContext context, String? id);
   void openSearch(BuildContext context);
   void openSettings(BuildContext context);
   void openWeeklyReview(BuildContext context);
