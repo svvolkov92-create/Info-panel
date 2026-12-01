@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../core/core.dart';
@@ -10,23 +12,44 @@ import 'theme.dart';
 import 'widgets.dart';
 
 /// Каркас окна-диалога: заголовок, крестик, прокручиваемое содержимое.
-class Frame extends StatelessWidget {
-  const Frame({super.key, required this.title, required this.child, this.maxWidth = 640, this.actions = const [], this.top});
+class Frame extends StatefulWidget {
+  const Frame({super.key, required this.title, required this.child, this.maxWidth = 640, this.actions = const [], this.top, this.height});
   final String title;
   final Widget child;
   final double maxWidth;
   final List<Widget> actions;
   final Widget? top;
 
+  /// Постоянная высота окна: оно не меняет размер, когда содержимое убывает, — лишнее прокручивается.
+  final double? height;
+
+  @override
+  State<Frame> createState() => _FrameState();
+}
+
+class _FrameState extends State<Frame> {
+  final scroll = ScrollController();
+
+  @override
+  void dispose() {
+    scroll.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
+    final w = widget;
+    final title = w.title, actions = w.actions, top = w.top, child = w.child;
+    final fixed = w.height == null ? null : math.min(w.height!, MediaQuery.sizeOf(context).height - 20);
     return Dialog(
       backgroundColor: C.bg,
       insetPadding: const EdgeInsets.all(10),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: maxWidth, maxHeight: 820),
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        constraints: fixed == null
+            ? BoxConstraints(maxWidth: w.maxWidth, maxHeight: 820)
+            : BoxConstraints(maxWidth: w.maxWidth, minWidth: math.min(w.maxWidth, MediaQuery.sizeOf(context).width - 20), minHeight: fixed, maxHeight: fixed),
+        child: Column(mainAxisSize: fixed == null ? MainAxisSize.min : MainAxisSize.max, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(14, 10, 6, 4),
             child: Row(children: [
@@ -37,8 +60,11 @@ class Frame extends StatelessWidget {
           ),
           if (top != null) Padding(padding: const EdgeInsets.symmetric(horizontal: 14), child: top),
           Flexible(
+            fit: fixed == null ? FlexFit.loose : FlexFit.tight,
             child: Scrollbar(
-              child: SingleChildScrollView(padding: const EdgeInsets.fromLTRB(14, 4, 14, 14), child: child),
+              controller: scroll,
+              thumbVisibility: fixed != null, // ползунок виден всегда — понятно, что список прокручивается
+              child: SingleChildScrollView(controller: scroll, padding: const EdgeInsets.fromLTRB(14, 4, 14, 14), child: child),
             ),
           ),
         ]),
@@ -336,6 +362,7 @@ class _ReviewDialogState extends State<ReviewDialog> {
     return Frame(
       title: widget.title,
       maxWidth: 600,
+      height: 520,
       actions: [Btn('Готово', () => Navigator.pop(context), bold: true)],
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text(widget.hint, style: T.small.copyWith(color: C.muted)),
