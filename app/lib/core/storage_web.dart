@@ -42,6 +42,11 @@ class Storage {
 
   bool embedInDesktop() => false;
   void setCaptionButtons(bool show) {}
+  String? lastWritten;
+  String? readText() => null;
+  Stream<void> dataChanges() => const Stream.empty();
+  bool windowExists(String title) => false;
+  bool processAlive(int processId) => true;
   Never terminate() => throw UnsupportedError('terminate');
   void releaseFromDesktop() {}
 

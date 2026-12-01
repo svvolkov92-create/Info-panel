@@ -10,7 +10,6 @@ dependencies:
   flutter:
     sdk: flutter
   window_manager: ^0.5.1
-  desktop_multi_window: ^0.3.1
   flutter_acrylic: ^1.1.4
   screen_retriever: any
   ffi: ^2.1.0

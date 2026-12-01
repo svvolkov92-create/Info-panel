@@ -248,11 +248,13 @@ class PanelModel extends ChangeNotifier {
     if (!replica) maybeMorningReview();
   }
 
+  bool get hasPendingSave => _saveTimer != null;
+
   /// Другое окно записало файл — перечитываем, сохраняя выбранный день и месяц.
-  void reloadFromDisk() {
+  void reloadFromDisk([Json? fresh]) {
     final sel = selected, month = viewMonth;
     _saveTimer?.cancel();
-    load(reload: true);
+    load(demo: fresh, reload: true);
     selected = sel;
     viewMonth = month;
     histUndo.clear();

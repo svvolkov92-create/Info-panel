@@ -64,28 +64,92 @@ class Storage {
     }
   }
 
+  /// Что эта копия программы записала последней — чтобы не перечитывать свою же запись.
+  String? lastWritten;
+
   /// Атомарная запись: сначала во временный файл, прежняя версия остаётся копией.
   bool write(Map<String, dynamic> d) {
     if (blocked) return false;
     try {
       dir.createSync(recursive: true);
-      final tmp = File(_p('data.json.tmp'));
+      // у каждой копии (главная панель, окна блоков) свой временный файл
+      final tmp = File(_p('data.json.$pid.tmp'));
+      final text = const JsonEncoder.withIndent(' ').convert(d);
       final raf = tmp.openSync(mode: FileMode.write);
       try {
-        raf.writeStringSync(const JsonEncoder.withIndent(' ').convert(d));
+        raf.writeStringSync(text);
         raf.flushSync();
       } finally {
         raf.closeSync();
       }
-      if (_data.existsSync()) {
-        if (_bak.existsSync()) _bak.deleteSync();
-        _data.renameSync(_bak.path);
+      lastWritten = text;
+      // файл может на миг читать другое окно — тогда Windows не даёт переименовать, пробуем ещё
+      for (var i = 0;; i++) {
+        try {
+          if (_data.existsSync()) {
+            if (_bak.existsSync()) _bak.deleteSync();
+            _data.renameSync(_bak.path);
+          }
+          tmp.renameSync(_data.path);
+          break;
+        } on FileSystemException {
+          if (i >= 9) rethrow;
+          sleep(const Duration(milliseconds: 30));
+        }
       }
-      tmp.renameSync(_data.path);
       return true;
     } catch (e, st) {
       logError('Не удалось сохранить данные:\n$e\n$st');
       return false;
+    }
+  }
+
+  /// Текст data.json как есть — для перечитывания после записи другим окном. null — не прочёлся.
+  String? readText() {
+    for (var i = 0; i < 5; i++) {
+      try {
+        if (_data.existsSync()) return _data.readAsStringSync();
+      } on FileSystemException {
+        // файл как раз подменяют — подождём
+      }
+      sleep(const Duration(milliseconds: 40));
+    }
+    return null;
+  }
+
+  /// Сигнал «data.json изменился» (записало другое окно или мы сами).
+  Stream<void> dataChanges() {
+    dir.createSync(recursive: true);
+    return dir.watch().where((e) => e.path.toLowerCase().endsWith('data.json') ||
+        (e is FileSystemMoveEvent && '${e.destination}'.toLowerCase().endsWith('data.json'))).map((_) {});
+  }
+
+  /// Окно с таким заголовком существует (для самопроверки окон блоков).
+  bool windowExists(String title) {
+    if (!Platform.isWindows) return false;
+    final find = _u.lookupFunction<IntPtr Function(Pointer<Utf16>, Pointer<Utf16>), int Function(Pointer<Utf16>, Pointer<Utf16>)>('FindWindowW');
+    final t = title.toNativeUtf16();
+    try {
+      return find(nullptr, t) != 0;
+    } finally {
+      calloc.free(t);
+    }
+  }
+
+  /// Жив ли процесс (окно блока следит, работает ли главная панель).
+  bool processAlive(int processId) {
+    if (!Platform.isWindows) return true;
+    final k32 = DynamicLibrary.open('kernel32.dll');
+    final open = k32.lookupFunction<IntPtr Function(Uint32, Int32, Uint32), int Function(int, int, int)>('OpenProcess');
+    final wait = k32.lookupFunction<Uint32 Function(IntPtr, Uint32), int Function(int, int)>('WaitForSingleObject');
+    final close = k32.lookupFunction<Int32 Function(IntPtr), int Function(int)>('CloseHandle');
+    const synchronize = 0x00100000, waitTimeout = 0x102;
+    final h = open(synchronize, 0, processId);
+    if (h == 0) return false;
+    try {
+      return wait(h, 0) == waitTimeout;
+    } finally {
+      close(h);
     }
   }
 

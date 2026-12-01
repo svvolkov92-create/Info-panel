@@ -9,7 +9,7 @@ import 'core/storage.dart';
 import 'smoke.dart';
 import 'ui/app.dart';
 import 'ui/desktop.dart';
-import 'ui/multi.dart';
+import 'ui/blocks_proc.dart';
 import 'ui/system.dart';
 
 Future<void> main(List<String> args) async {
@@ -23,8 +23,8 @@ Future<void> main(List<String> args) async {
     storage.logError('$error\n$stack');
     return true;
   };
-  // окно откреплённого блока запускается тем же exe, но в своём движке — у него своя дорога
-  if (await runBlockWindowIfAny((m, desk) => PanelApp(m: m, desk: desk))) return;
+  // окно откреплённого блока — тот же exe с ключом --block, отдельным процессом
+  if (await runBlockProcessIfAny(args, (m, desk) => PanelApp(m: m, desk: desk))) return;
   final m = PanelModel(storage: storage);
   if (!m.storage.acquireSingleInstance(wait: args.contains('--restart'))) {
     // панель уже работает: показываем её и выходим; если это прежняя версия — объясняем
@@ -33,18 +33,21 @@ Future<void> main(List<String> args) async {
   }
   m.load(demo: kIsWeb ? demoData(DateTime.now()) : null);
   DesktopWindow? desk;
-  MultiWindows? multi;
+  BlockWindows? multi;
+  final smoke = args.where((a) => a.startsWith('--smoke=')).firstOrNull;
   if (isDesktop) {
     desk = DesktopWindow(m);
     await desk.init();
-    multi = MultiWindows(m);
-    await multi.init();
+    multi = BlockWindows(m)
+      ..trace = smoke != null
+      ..smokeChild = smoke != null;
+    desk.onQuit = multi.killAll;
+    multi.start();
   }
   final sys = SystemIntegration(m, desk);
   await sys.init();
   m.start();
   runApp(PanelApp(m: m, desk: desk, sys: sys, multi: multi));
-  final smoke = args.where((a) => a.startsWith('--smoke=')).firstOrNull;
   if (smoke != null && desk != null && multi != null) {
     await runSmoke(smoke.substring(8), m, desk, multi);
   }

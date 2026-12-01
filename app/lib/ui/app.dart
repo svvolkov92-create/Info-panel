@@ -8,7 +8,7 @@ import '../core/core.dart';
 import '../core/model.dart';
 import 'desktop.dart';
 import 'gtd.dart';
-import 'multi.dart';
+import 'blocks_proc.dart';
 import 'notes.dart';
 import 'panel.dart';
 import 'scope.dart';
@@ -24,7 +24,7 @@ class PanelApp extends StatefulWidget {
   final PanelModel m;
   final DesktopWindow? desk;
   final SystemIntegration? sys;
-  final MultiWindows? multi; // главное окно: откреплённые блоки
+  final BlockWindows? multi; // главное окно: откреплённые блоки
 
   @override
   State<PanelApp> createState() => _PanelAppState();
@@ -280,7 +280,7 @@ class AppActions implements PanelActions {
   AppActions(this.m, this.desk, [this.multi]);
   final PanelModel m;
   final DesktopWindow? desk;
-  final MultiWindows? multi;
+  final BlockWindows? multi;
 
   @override
   bool get canDetach => multi?.ready ?? false;

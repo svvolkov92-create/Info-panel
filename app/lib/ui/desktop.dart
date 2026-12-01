@@ -74,10 +74,7 @@ class DesktopWindow with WindowListener {
   }
 
   /// Окно блока снова нужно: место берём из сохранённого, показываем.
-  bool parked = false;
-
   Future<void> showBlock() async {
-    parked = false;
     await _applyBounds();
     await applyLayer();
     await windowManager.show();
@@ -100,31 +97,23 @@ class DesktopWindow with WindowListener {
 
   Future<void> quit() async {
     if (isBlock) {
-      // Окно блока не закрываем и не прячем, а уводим за пределы экрана: destroy() завершает всё
-      // приложение, а закрытие или скрытие окна с отдельным движком роняет Flutter (проверено на Windows).
-      // Без значка на панели задач и вне экрана его не видно; если блок открепят снова — вернётся на место.
+      // окно блока — отдельный процесс: записали данные и завершились
       _boundsTimer?.cancel();
-      parked = true;
-      await windowManager.setAlwaysOnTop(false);
-      await windowManager.setPosition(const Offset(-32000, -32000));
-      return;
+      await _saveBounds();
+      m.flushSave();
+      m.storage.terminate();
     }
+    onQuit?.call();
     _boundsTimer?.cancel();
     _ctPoll?.cancel();
     await _saveBounds();
     m.flushSave();
-    if (hasBlockWindows) {
-      // С окнами блоков обычный выход роняет Flutter при разборе движков (проверено на Windows):
-      // данные уже записаны — убираем значок из трея и завершаем процесс сразу.
-      await beforeExit?.call();
-      m.storage.terminate();
-    }
     await windowManager.setPreventClose(false);
     await windowManager.destroy();
   }
 
-  /// Были ли открыты окна откреплённых блоков (тогда выход — через завершение процесса).
-  static bool hasBlockWindows = false;
+  /// Главная панель закрывается — закрыть и окна откреплённых блоков.
+  void Function()? onQuit;
 
   /// Что сделать перед завершением процесса (убрать значок из трея).
   Future<void> Function()? beforeExit;
@@ -271,12 +260,13 @@ class DesktopWindow with WindowListener {
 
   Future<void> restart() async {
     m.flushSave();
+    onQuit?.call();
     await beforeExit?.call();
     await m.storage.relaunch();
   }
 
   Future<void> _saveBounds() async {
-    if (_room > 0 || parked) return;
+    if (_room > 0) return;
     final r = await windowManager.getBounds();
     final b = [r.left.roundToDouble(), r.top.roundToDouble(), r.width.roundToDouble(), r.height.roundToDouble()];
     if (isBlock) {

@@ -81,10 +81,6 @@ jobs:
           rm -rf test/widget_test.dart
           sed -i 's/set(BINARY_NAME "desktop_panel")/set(BINARY_NAME "DesktopPanel")/' windows/CMakeLists.txt
           cp ../build/icon.ico windows/runner/resources/app_icon.ico
-          # окна откреплённых блоков: плагины нужно зарегистрировать и в их движках
-          flutter pub get > /dev/null
-          python ../build/patch_runner.py windows/runner/flutter_window.cpp windows/runner/main.cpp \
-            "$(ls -d "$(cygpath -u "$PUB_CACHE")"/hosted/pub.dev/desktop_multi_window-*/windows/flutter_window.cc | tail -1)"
           set -o pipefail
           flutter build windows --release --build-name "$VER" 2>&1 | tee -a build.log
           ls build/windows/x64/runner/Release
@@ -109,7 +105,7 @@ jobs:
               r = json.load(open(sys.argv[1], encoding='utf-8'))
           except Exception as e:
               print('no result:', e); sys.exit(1)
-          ok = r.get('multi_ready') and r.get('backdrop') == 'ok' and r.get('block_state') and r.get('main_to_block') and r.get('block_to_main') and r.get('hidden_after_attach') and r.get('shown_again') and not r.get('error')
+          ok = r.get('multi_ready') and r.get('backdrop') == 'ok' and not r.get('error') and all(r.get(k + str(n)) for n in (1, 2) for k in ('window_', 'block_to_main_', 'main_to_block_', 'window_gone_')) and all(r.get('block_exit_' + str(n)) == 0 for n in (1, 2))
           print('SMOKE OK' if ok else 'SMOKE FAILED: ' + json.dumps(r, ensure_ascii=False))
           sys.exit(0 if ok else 1)
           PY
