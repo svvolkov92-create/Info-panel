@@ -81,6 +81,6 @@ Future<void> runSmoke(String out, PanelModel m, DesktopWindow desk, MultiWindows
   r['last_error'] = multi.lastError;
   step('пишу результат');
   File(out).writeAsStringSync(const JsonEncoder.withIndent('  ').convert(r));
-  m.flushSave();
-  exit(0);
+  // выходим так же, как из меню трея «Выход»
+  await desk.quit();
 }

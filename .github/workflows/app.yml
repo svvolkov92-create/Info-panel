@@ -90,26 +90,31 @@ jobs:
           ls build/windows/x64/runner/Release
       - name: Smoke test on Windows
         run: |
-          export APPDATA="$(cygpath -w "$RUNNER_TEMP/smoke-appdata")"
-          mkdir -p "$RUNNER_TEMP/smoke-appdata"
-          RES="$RUNNER_TEMP/smoke.json"
-          set +e
           EXE="$(cygpath -w ./build/windows/x64/runner/Release/DesktopPanel.exe)"
-          WRES="$(cygpath -w "$RES")"
-          powershell -NoProfile -Command "\$p = Start-Process -FilePath '$EXE' -ArgumentList '--smoke=$WRES' -PassThru; if (-not \$p.WaitForExit(120000)) { \$p.Kill(); 'TIMEOUT' }; 'exit code 0x{0:X8}' -f \$p.ExitCode"
-          powershell -NoProfile -Command "Get-WinEvent -FilterHashtable @{LogName='Application'; StartTime=(Get-Date).AddMinutes(-5)} -MaxEvents 10 -ErrorAction SilentlyContinue | Where-Object { \$_.ProviderName -match 'Application Error|Windows Error Reporting' } | Format-List TimeCreated,ProviderName,Message" || true
-          set -e
-          ls -la "$RUNNER_TEMP/smoke-appdata" "$RUNNER_TEMP/smoke-appdata/DesktopPanel" || true
-          echo "SMOKE RESULT:"; cat "$RES" || echo "no result file"
-          echo "ERROR LOG:"; cat "$RUNNER_TEMP/smoke-appdata/DesktopPanel/error.log" 2>/dev/null || echo "(empty)"
-          { echo "=== smoke ==="; cat "$RES"; cat "$RUNNER_TEMP/smoke-appdata/DesktopPanel/error.log" 2>/dev/null; } >> build.log || true
-          python - "$RES" <<'PY'
+          fail=0
+          for n in 1 2 3; do
+            D="$RUNNER_TEMP/smoke$n"; mkdir -p "$D/appdata"
+            RES="$D/smoke.json"; WRES="$(cygpath -w "$RES")"
+            CODE=$(APPDATA="$(cygpath -w "$D/appdata")" powershell -NoProfile -Command "\$p = Start-Process -FilePath '$EXE' -ArgumentList '--smoke=$WRES' -PassThru; if (-not \$p.WaitForExit(120000)) { \$p.Kill(); 'TIMEOUT' } else { '0x{0:X8}' -f \$p.ExitCode }" | tr -d '\r')
+            echo "run $n: exit $CODE"
+            { echo "=== smoke $n: exit $CODE ==="; cat "$RES" 2>/dev/null; cat "$D/appdata/DesktopPanel/error.log" 2>/dev/null; } >> build.log || true
+            if [ "$CODE" != "0x00000000" ]; then
+              fail=1
+              cat "$D/appdata/DesktopPanel/error.log" 2>/dev/null | grep -v '^\[' | grep -v '^$' | tail -15
+              powershell -NoProfile -Command "Get-WinEvent -FilterHashtable @{LogName='Application'; StartTime=(Get-Date).AddMinutes(-3)} -MaxEvents 3 -ErrorAction SilentlyContinue | Where-Object { \$_.ProviderName -eq 'Application Error' } | Format-List Message" || true
+            fi
+            python - "$RES" <<'PY' || fail=1
           import json, sys
-          r = json.load(open(sys.argv[1], encoding='utf-8'))
+          try:
+              r = json.load(open(sys.argv[1], encoding='utf-8'))
+          except Exception as e:
+              print('no result:', e); sys.exit(1)
           ok = r.get('multi_ready') and r.get('backdrop') == 'ok' and r.get('block_state') and r.get('main_to_block') and r.get('block_to_main') and r.get('hidden_after_attach') and r.get('shown_again') and not r.get('error')
-          print('SMOKE OK' if ok else 'SMOKE FAILED')
+          print('SMOKE OK' if ok else 'SMOKE FAILED: ' + json.dumps(r, ensure_ascii=False))
           sys.exit(0 if ok else 1)
           PY
+          done
+          exit $fail
       - name: Installer
         shell: pwsh
         run: |
