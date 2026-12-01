@@ -108,8 +108,10 @@ class DesktopWindow with WindowListener {
     _ctPoll?.cancel();
     await _saveBounds();
     m.flushSave();
-    await windowManager.setPreventClose(false);
-    await windowManager.destroy();
+    // Обычное закрытие (destroy → PostQuitMessage) роняло flutter_windows.dll при разборе движка
+    // (видно в самопроверке на Windows). Данные записаны — убираем значок из трея и завершаемся сразу.
+    await beforeExit?.call();
+    m.storage.terminate();
   }
 
   /// Главная панель закрывается — закрыть и окна откреплённых блоков.
