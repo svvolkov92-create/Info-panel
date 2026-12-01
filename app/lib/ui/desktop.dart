@@ -73,6 +73,13 @@ class DesktopWindow with WindowListener {
     if (m.s['click_through'] == true && !isBlock) await setClickThrough(true);
   }
 
+  /// Окно блока снова нужно: место берём из сохранённого, показываем.
+  Future<void> showBlock() async {
+    await _applyBounds();
+    await applyLayer();
+    await windowManager.show();
+  }
+
   Future<void> showPanel() async {
     await windowManager.show();
     await windowManager.focus();
@@ -90,10 +97,10 @@ class DesktopWindow with WindowListener {
 
   Future<void> quit() async {
     if (isBlock) {
-      // destroy() у window_manager завершает всё приложение (PostQuitMessage) — окну блока нужно просто закрыться
+      // Окно блока не закрываем, а прячем: destroy() завершает всё приложение, а закрытие окна
+      // с отдельным движком роняет Flutter. Спрятанное окно снова покажется, если блок открепят опять.
       _boundsTimer?.cancel();
-      await windowManager.setPreventClose(false);
-      await windowManager.close();
+      await windowManager.hide();
       return;
     }
     _boundsTimer?.cancel();
@@ -276,7 +283,7 @@ class DesktopWindow with WindowListener {
     if (isBlock) {
       // Alt+F4 у блока — вернуть его в панель; главное окно закроет это окно само
       m.attachBlock(blockKey!);
-      Timer(const Duration(seconds: 3), quit); // если главное окно не ответило
+      await quit();
       return;
     }
     if (hasTray) {

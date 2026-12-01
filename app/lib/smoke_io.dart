@@ -62,10 +62,15 @@ Future<void> runSmoke(String out, PanelModel m, DesktopWindow desk, MultiWindows
 
     step('блок → главное: ${r['block_to_main']}');
     m.attachBlock('notes');
-    r['windows_after'] = await waitFor(() async {
-      final n = await multi.windowCount();
-      return n == r['windows_before'] ? n : null;
-    }, seconds: 10);
+    step('блок возвращён');
+    r['hidden_after_attach'] = await waitFor(() async => await multi.queryHidden('notes', 'visible') == 'false' ? true : null, seconds: 10);
+    step('окно спрятано: ${r['hidden_after_attach']}');
+    m.detachBlock('notes', [80, 80, 320, 380]);
+    r['shown_again'] = await waitFor(() async => await multi.query('notes', 'visible') == 'true' ? true : null, seconds: 10);
+    step('окно показано снова: ${r['shown_again']}');
+    m.attachBlock('notes');
+    await Future<void>.delayed(const Duration(seconds: 2));
+    r['windows_after'] = await multi.windowCount();
   } catch (e, st) {
     r['error'] = '$e\n$st';
   }

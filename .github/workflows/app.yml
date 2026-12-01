@@ -104,7 +104,7 @@ jobs:
           python - "$RES" <<'PY'
           import json, sys
           r = json.load(open(sys.argv[1], encoding='utf-8'))
-          ok = r.get('multi_ready') and r.get('backdrop') == 'ok' and r.get('block_state') and r.get('main_to_block') and r.get('block_to_main') and r.get('windows_after') is not None and not r.get('error')
+          ok = r.get('multi_ready') and r.get('backdrop') == 'ok' and r.get('block_state') and r.get('main_to_block') and r.get('block_to_main') and r.get('hidden_after_attach') and r.get('shown_again') and not r.get('error')
           print('SMOKE OK' if ok else 'SMOKE FAILED')
           sys.exit(0 if ok else 1)
           PY

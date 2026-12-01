@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:desktop_multi_window/desktop_multi_window.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:window_manager/window_manager.dart' show windowManager;
 
 import '../core/core.dart';
 import '../core/model.dart';
@@ -21,6 +22,7 @@ class MultiWindows {
   final PanelModel m;
   WindowController? _self;
   final _open = <String, WindowController>{};
+  final _hidden = <String, WindowController>{}; // окна вернутых в панель блоков: спрятаны, не закрыты
   final _starting = <String>{};
 
   /// Последняя ошибка — для проверки и журнала.
@@ -62,6 +64,14 @@ class MultiWindows {
 
   Future<int> windowCount() async => (await WindowController.getAll()).length;
 
+  Future<String?> queryHidden(String key, String method) async {
+    try {
+      return await _hidden[key]?.invokeMethod<String>(method);
+    } catch (e) {
+      return null;
+    }
+  }
+
   Future<dynamic> _handle(MethodCall call) async {
     switch (call.method) {
       case 'saved':
@@ -88,13 +98,24 @@ class MultiWindows {
   void _reconcile() {
     final want = {for (final k in m.detached.keys) if (blockOrder.contains(k)) k};
     for (final k in want) {
-      if (!_open.containsKey(k) && !_starting.contains(k)) _create(k);
+      if (_open.containsKey(k) || _starting.contains(k)) continue;
+      final hidden = _hidden.remove(k);
+      if (hidden != null) {
+        _open[k] = hidden;
+        hidden.invokeMethod('show').catchError((Object e) {
+          m.storage.logError('Окно блока $k не показалось: $e');
+          return null;
+        });
+      } else {
+        _create(k);
+      }
     }
     for (final k in _open.keys.toList()) {
       if (!want.contains(k)) {
         final c = _open.remove(k)!;
-        c.invokeMethod('close').catchError((Object e) {
-          m.storage.logError('Окно блока $k не закрылось: $e');
+        _hidden[k] = c;
+        c.invokeMethod('hide').catchError((Object e) {
+          m.storage.logError('Окно блока $k не спряталось: $e');
           return null;
         });
       }
@@ -168,9 +189,15 @@ Future<bool> runBlockWindowIfAny(Widget Function(PanelModel m, DesktopWindow des
         m.reloadFromDisk();
         step('перечитал');
         return true;
-      case 'close':
+      case 'hide':
         unawaited(desk.quit());
         return true;
+      case 'show':
+        m.reloadFromDisk();
+        unawaited(desk.showBlock());
+        return true;
+      case 'visible':
+        return '${await windowManager.isVisible()}';
       case 'state':
         return jsonEncode({'key': key, 'tasks': m.tasks.length, 'notes': m.allNotes.length});
       case 'smoke_add':
