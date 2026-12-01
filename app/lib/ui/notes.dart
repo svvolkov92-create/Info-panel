@@ -326,7 +326,13 @@ class NoteTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final m = Scope.of(context).m;
-    final body = noteBody(n).replaceAll(RegExp(r'\n+'), ' · ');
+    // превью без разметки: пункты, списки, [[ссылки]] — просто текстом
+    final body = noteBody(n)
+        .split('\n')
+        .map((l) => checkState(l) == null ? l.replaceFirst(RegExp(r'^\s*([-*•]|#{1,3})\s+'), '') : checkText(l))
+        .where((l) => l.trim().isNotEmpty)
+        .join(' · ')
+        .replaceAllMapped(noteLinkRe, (x) => x[1]!);
     final (done, total) = checkProgress('${n['text']}');
     return InkWell(
       onTap: onTap,
@@ -343,7 +349,7 @@ class NoteTile extends StatelessWidget {
           ]),
           if (body.isNotEmpty || total > 0)
             Text(
-              '${total > 0 ? '☐ $done/$total  ' : ''}$body',
+              '${total > 0 ? '✓ $done/$total  ' : ''}$body',
               style: T.tiny,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
@@ -478,6 +484,8 @@ class _NotesManagerState extends State<NotesManager> {
       ),
     ]);
 
+    // в широком окне сразу открыта первая заметка списка
+    if (wide && (current == null || m.findNote(current) == null) && list.isNotEmpty) current = list.first['id'] as String;
     final editor = current == null || m.findNote(current) == null
         ? Center(child: Text('Выберите заметку слева или создайте новую', style: T.small.copyWith(color: C.faint)))
         : NoteEditor(
