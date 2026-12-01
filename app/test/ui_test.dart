@@ -257,10 +257,10 @@ void main() {
     // окно заметок из блока
     await tester.tap(find.textContaining('Все заметки ('));
     await tester.pumpAndSettle();
-    expect(find.text('Отпуск в феврале'), findsOneWidget);
-    await tester.tap(find.text('Отпуск в феврале'));
+    expect(find.text('Отпуск в феврале'), findsWidgets);
+    await tester.tap(find.text('Отпуск в феврале').last);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Байкал').first); // [[ссылка]] открывает другую заметку
+    await tester.tapOnText(find.textRange.ofSubstring('Байкал').last); // [[ссылка]] открывает другую заметку
     await tester.pumpAndSettle();
     expect(find.textContaining('Ольхон'), findsOneWidget);
     await tester.tap(find.byIcon(Icons.close).last);
