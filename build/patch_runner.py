@@ -39,5 +39,14 @@ import os
 if len(sys.argv) > 2:
     no_impeller(sys.argv[2], 'flutter::DartProject project(L"data");')
 if len(sys.argv) > 3:
-    no_impeller(os.path.realpath(sys.argv[3]), 'flutter::DartProject project(L"data");')
+    plugin = os.path.realpath(sys.argv[3])
+    no_impeller(plugin, 'flutter::DartProject project(L"data");')
+    # окна блоков: Dart-поток как у главного окна (на потоке окна), а не отдельный —
+    # с отдельным потоком движок падал при перемещении/скрытии окна (самопроверка на Windows)
+    src = open(plugin, encoding="utf-8").read()
+    policy = "project.set_ui_thread_policy(flutter::UIThreadPolicy::RunOnSeparateThread);"
+    if policy in src:
+        src = src.replace(policy, "// " + policy, 1)
+        open(plugin, "w", encoding="utf-8").write(src)
+        print("ui thread policy: default")
 print("runner patched")

@@ -92,7 +92,7 @@ jobs:
         run: |
           EXE="$(cygpath -w ./build/windows/x64/runner/Release/DesktopPanel.exe)"
           fail=0
-          for n in 1 2 3; do
+          for n in 1 2 3 4 5; do
             D="$RUNNER_TEMP/smoke$n"; mkdir -p "$D/appdata"
             RES="$D/smoke.json"; WRES="$(cygpath -w "$RES")"
             CODE=$(APPDATA="$(cygpath -w "$D/appdata")" powershell -NoProfile -Command "\$p = Start-Process -FilePath '$EXE' -ArgumentList '--smoke=$WRES' -PassThru; if (-not \$p.WaitForExit(120000)) { \$p.Kill(); 'TIMEOUT' } else { '0x{0:X8}' -f \$p.ExitCode }" | tr -d '\r')
