@@ -30,7 +30,7 @@ class Storage {
 
   Future<void> relaunch() async {}
 
-  static const windowTitle = 'Информационная панель';
+  static String windowTitle = 'Информационная панель'; // у окна откреплённого блока — своё
   bool acquireSingleInstance({bool wait = false}) => true;
   bool activateExisting() => false;
 

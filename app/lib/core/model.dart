@@ -125,7 +125,17 @@ class PanelModel extends ChangeNotifier {
   final Set<int> _fetching = {};
 
   // ===================== загрузка =====================
-  void load({Json? demo}) {
+  /// Копия данных в окне откреплённого блока: напоминания, перенос задач и прочие действия «по времени»
+  /// делает только главное окно, а эта копия лишь показывает и правит данные.
+  bool replica = false;
+
+  /// После записи файла — сообщить другим окнам (откреплённые блоки), что данные изменились.
+  void Function()? onSaved;
+
+  /// Пауза перед записью: при откреплённых окнах короче, чтобы окна не расходились.
+  Duration saveDelay = const Duration(seconds: 1);
+
+  void load({Json? demo, bool reload = false}) {
     final d = <String, dynamic>{
       'tasks': [], 'recurring': [], 'events': [], 'notes': '',
       'pomodoros': <String, dynamic>{}, 'pomo_cycle': <String, dynamic>{}, 'prodcal': <String, dynamic>{},
@@ -186,9 +196,13 @@ class PanelModel extends ChangeNotifier {
     selected = today;
     viewMonth = DateTime(today.year, today.month);
     migrateNotes();
-    carryOverTasks();
+    if (replica || reload) {
+      invalidate();
+    } else {
+      carryOverTasks();
+    }
     _committed = _undoState();
-    fetchProdcal(today.year);
+    if (!replica && !reload) fetchProdcal(today.year);
   }
 
   List sanitizeTasks(List raw) {
@@ -231,7 +245,19 @@ class PanelModel extends ChangeNotifier {
   void start() {
     _tick?.cancel();
     _tick = Timer.periodic(const Duration(milliseconds: 500), (_) => _onTick());
-    maybeMorningReview();
+    if (!replica) maybeMorningReview();
+  }
+
+  /// Другое окно записало файл — перечитываем, сохраняя выбранный день и месяц.
+  void reloadFromDisk() {
+    final sel = selected, month = viewMonth;
+    _saveTimer?.cancel();
+    load(reload: true);
+    selected = sel;
+    viewMonth = month;
+    histUndo.clear();
+    histRedo.clear();
+    notifyListeners();
   }
 
   @override
@@ -252,19 +278,25 @@ class PanelModel extends ChangeNotifier {
           selected = today;
           viewMonth = DateTime(today.year, today.month);
         }
-        carryOverTasks();
+        if (replica) {
+          invalidate();
+        } else {
+          carryOverTasks();
+        }
         histUndo.clear();
         histRedo.clear();
         _committed = _undoState();
         notifyListeners();
-        maybeMorningReview();
+        if (!replica) maybeMorningReview();
       }
       if (pomoRunning && !now.isBefore(pomoEnd)) {
         pomoRunning = false;
         pomoFinish();
       }
-      checkReminders(now);
-      maybeWeeklyReview(now);
+      if (!replica) {
+        checkReminders(now);
+        maybeWeeklyReview(now);
+      }
     } catch (e, st) {
       storage.logError('Ошибка таймера:\n$e\n$st');
     }
@@ -883,13 +915,15 @@ class PanelModel extends ChangeNotifier {
 
   void save() {
     _saveTimer?.cancel();
-    _saveTimer = Timer(const Duration(seconds: 1), flushSave);
+    _saveTimer = Timer(saveDelay, flushSave);
   }
 
   void flushSave() {
+    final pending = _saveTimer != null;
     _saveTimer?.cancel();
     _saveTimer = null;
     storage.write(data);
+    if (pending) onSaved?.call();
   }
 
   void flash(String text, [String color = 'accent']) {
@@ -1386,8 +1420,30 @@ class PanelModel extends ChangeNotifier {
   }
 
   List<String> get visibleBlocks => [
-        for (final k in (s['order'] as List)) if (!((s['hidden_blocks'] as List).contains(k))) k as String,
+        for (final k in (s['order'] as List))
+          if (!((s['hidden_blocks'] as List).contains(k)) && !isDetached(k as String)) k,
       ];
+
+  // ---- откреплённые блоки: каждый в своём окне на рабочем столе ----
+  Map<String, dynamic> get detached {
+    final d = s['detached'];
+    if (d is Map<String, dynamic>) return d;
+    return s['detached'] = <String, dynamic>{};
+  }
+
+  bool isDetached(String key) => detached.containsKey(key);
+
+  void detachBlock(String key, List<double> bounds) {
+    detached[key] = <String, dynamic>{'b': bounds};
+    touch();
+    flushSave();
+  }
+
+  void attachBlock(String key) {
+    if (detached.remove(key) == null) return;
+    touch();
+    flushSave();
+  }
 
   void setBlockHidden(String key, bool hidden) {
     final list = s['hidden_blocks'] as List;

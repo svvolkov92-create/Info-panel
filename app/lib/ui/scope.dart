@@ -24,6 +24,11 @@ abstract class PanelActions {
   void openMatrix(BuildContext context);
   void openGtd(BuildContext context, String view);
   void openNotes(BuildContext context, String? id);
+
+  /// Откреплённые блоки: есть ли такая возможность (только на ПК), открепить, вернуть.
+  bool get canDetach;
+  Future<void> detachBlock(String key);
+  void attachBlock(String key);
   void openSearch(BuildContext context);
   void openSettings(BuildContext context);
   void openWeeklyReview(BuildContext context);

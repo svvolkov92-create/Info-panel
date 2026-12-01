@@ -224,10 +224,38 @@ class _InboxButton extends StatelessWidget {
 }
 
 /// Блок панели: заголовок со стрелкой сворачивания и сводкой, тело.
-class BlockCard extends StatelessWidget {
-  const BlockCard({super.key, required this.blockKey, required this.gap});
+/// Окно откреплённого блока: один блок, его можно таскать за значок слева и вернуть в панель.
+class BlockWindowView extends StatelessWidget {
+  const BlockWindowView({super.key, required this.desk});
+  final DesktopWindow desk;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scrollbar(
+      child: ListView(
+        padding: const EdgeInsets.all(4),
+        children: [BlockCard(blockKey: desk.blockKey!, gap: 0, window: desk)],
+      ),
+    );
+  }
+}
+
+class BlockCard extends StatefulWidget {
+  const BlockCard({super.key, required this.blockKey, required this.gap, this.window});
   final String blockKey;
   final double gap;
+
+  /// Блок открыт в своём окне — в шапке ручка для перетаскивания и «вернуть в панель».
+  final DesktopWindow? window;
+
+  @override
+  State<BlockCard> createState() => _BlockCardState();
+}
+
+class _BlockCardState extends State<BlockCard> {
+  bool hover = false;
+  String get blockKey => widget.blockKey;
+  double get gap => widget.gap;
 
   @override
   Widget build(BuildContext context) {
@@ -256,7 +284,11 @@ class BlockCard extends StatelessWidget {
       _ => (Text(blockKey), null, const SizedBox.shrink()),
     };
     final summary = shut ? _summary(m) : null;
-    return Container(
+    final win = widget.window;
+    final detachBtn = win == null && hover && sc.actions.canDetach
+        ? IconBtn(Icons.open_in_new, 'Открепить на рабочий стол', () => sc.actions.detachBlock(blockKey), size: 13)
+        : null;
+    final card = Container(
       margin: EdgeInsets.only(bottom: gap),
       padding: compact ? const EdgeInsets.fromLTRB(8, 5, 10, 7) : const EdgeInsets.fromLTRB(10, 8, 12, 10),
       decoration: BoxDecoration(color: C.block, borderRadius: BorderRadius.circular(C.cardRadius)),
@@ -265,6 +297,17 @@ class BlockCard extends StatelessWidget {
           onTap: () => m.toggleCollapsed(blockKey),
           borderRadius: BorderRadius.circular(4),
           child: Row(children: [
+            if (win != null)
+              Tooltip(
+                message: 'Перетащить',
+                child: Listener(
+                  onPointerDown: (_) => win.startDrag(),
+                  child: MouseRegion(
+                    cursor: SystemMouseCursors.move,
+                    child: Padding(padding: const EdgeInsets.only(right: 2), child: Icon(Icons.drag_indicator, size: 15, color: C.faint)),
+                  ),
+                ),
+              ),
             AnimatedRotation(
               turns: shut ? -0.25 : 0,
               duration: const Duration(milliseconds: 150),
@@ -274,6 +317,8 @@ class BlockCard extends StatelessWidget {
             Expanded(child: title),
             if (summary != null) Padding(padding: const EdgeInsets.only(left: 6), child: Text(summary, style: T.tiny)),
             if (!shut && trailing != null) trailing,
+            if (detachBtn != null) detachBtn,
+            if (win != null) IconBtn(Icons.close_fullscreen, 'Вернуть в панель', () => sc.actions.attachBlock(blockKey), size: 13),
           ]),
         ),
         AnimatedSize(
@@ -284,6 +329,8 @@ class BlockCard extends StatelessWidget {
         ),
       ]),
     );
+    if (win != null || !sc.actions.canDetach) return card;
+    return MouseRegion(onEnter: (_) => setState(() => hover = true), onExit: (_) => setState(() => hover = false), child: card);
   }
 
   Widget _count(int a, int b) => Text(b == 0 ? '' : '$a/$b', style: T.tiny);

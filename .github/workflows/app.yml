@@ -81,9 +81,27 @@ jobs:
           rm -rf test/widget_test.dart
           sed -i 's/set(BINARY_NAME "desktop_panel")/set(BINARY_NAME "DesktopPanel")/' windows/CMakeLists.txt
           cp ../build/icon.ico windows/runner/resources/app_icon.ico
+          # окна откреплённых блоков: плагины нужно зарегистрировать и в их движках
+          python ../build/patch_runner.py windows/runner/flutter_window.cpp
           set -o pipefail
           flutter build windows --release --build-name "$VER" 2>&1 | tee -a build.log
           ls build/windows/x64/runner/Release
+      - name: Smoke test on Windows
+        run: |
+          export APPDATA="$(cygpath -w "$RUNNER_TEMP/smoke-appdata")"
+          mkdir -p "$RUNNER_TEMP/smoke-appdata"
+          RES="$RUNNER_TEMP/smoke.json"
+          timeout 120 ./build/windows/x64/runner/Release/DesktopPanel.exe "--smoke=$(cygpath -w "$RES")" || echo "exit code $?"
+          echo "SMOKE RESULT:"; cat "$RES" || echo "no result file"
+          echo "ERROR LOG:"; cat "$RUNNER_TEMP/smoke-appdata/DesktopPanel/error.log" 2>/dev/null || echo "(empty)"
+          { echo "=== smoke ==="; cat "$RES"; cat "$RUNNER_TEMP/smoke-appdata/DesktopPanel/error.log" 2>/dev/null; } >> build.log || true
+          python - "$RES" <<'PY'
+          import json, sys
+          r = json.load(open(sys.argv[1], encoding='utf-8'))
+          ok = r.get('multi_ready') and r.get('backdrop') == 'ok' and r.get('block_state') and r.get('main_to_block') and r.get('block_to_main') and r.get('windows_after') is not None and not r.get('error')
+          print('SMOKE OK' if ok else 'SMOKE FAILED')
+          sys.exit(0 if ok else 1)
+          PY
       - name: Installer
         shell: pwsh
         run: |

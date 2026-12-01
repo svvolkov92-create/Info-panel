@@ -7,6 +7,7 @@ import 'package:screen_retriever/screen_retriever.dart';
 import 'package:window_manager/window_manager.dart';
 
 import '../core/model.dart';
+import '../core/storage.dart';
 import 'backdrop.dart';
 import 'theme.dart';
 
@@ -17,11 +18,27 @@ final bool isDesktop = !kIsWeb &&
         defaultTargetPlatform == TargetPlatform.macOS);
 
 class DesktopWindow with WindowListener {
-  DesktopWindow(this.m);
+  DesktopWindow(this.m, {this.blockKey});
   final PanelModel m;
 
-  bool get widgetMode => m.s['ui_mode'] != 'window';
+  /// Окно откреплённого блока (календарь, заметки…) — не сама панель.
+  final String? blockKey;
+  bool get isBlock => blockKey != null;
+
+  bool get widgetMode => isBlock || m.s['ui_mode'] != 'window';
   String get _boundsKey => widgetMode ? 'ui_bounds' : 'ui_bounds_window';
+
+  List? get _storedBounds {
+    final d = isBlock ? m.detached[blockKey] : null;
+    final v = isBlock ? (d is Map ? d['b'] : null) : m.s[_boundsKey];
+    return v is List ? v : null;
+  }
+
+  /// Слой окна: под ярлыки откреплённые блоки не встраиваем — для них это «под окнами».
+  String get _layer {
+    final l = '${m.s['ui_layer'] ?? 'normal'}';
+    return isBlock && l == 'desktop' ? 'bottom' : l;
+  }
 
   bool hasTray = false;
   Timer? _ctPoll;
@@ -36,12 +53,12 @@ class DesktopWindow with WindowListener {
     await initBackdrop();
     final widget = widgetMode;
     final options = WindowOptions(
-      size: widget ? const Size(340, 860) : const Size(980, 760),
-      minimumSize: const Size(240, 240),
+      size: isBlock ? const Size(320, 380) : (widget ? const Size(340, 860) : const Size(980, 760)),
+      minimumSize: isBlock ? const Size(180, 90) : const Size(240, 240),
       skipTaskbar: widget,
       titleBarStyle: widget ? TitleBarStyle.hidden : TitleBarStyle.normal,
       backgroundColor: backdropActive ? Colors.transparent : C.bg,
-      title: 'Информационная панель',
+      title: Storage.windowTitle,
     );
     await windowManager.waitUntilReadyToShow(options, () async {
       if (widget) await windowManager.setAsFrameless();
@@ -53,7 +70,7 @@ class DesktopWindow with WindowListener {
     });
     windowManager.addListener(this);
     await windowManager.setPreventClose(true);
-    if (m.s['click_through'] == true) await setClickThrough(true);
+    if (m.s['click_through'] == true && !isBlock) await setClickThrough(true);
   }
 
   Future<void> showPanel() async {
@@ -72,6 +89,12 @@ class DesktopWindow with WindowListener {
   }
 
   Future<void> quit() async {
+    if (isBlock) {
+      await _saveBounds();
+      await windowManager.setPreventClose(false);
+      await windowManager.destroy();
+      return;
+    }
     _boundsTimer?.cancel();
     _ctPoll?.cancel();
     await _saveBounds();
@@ -99,7 +122,7 @@ class DesktopWindow with WindowListener {
   }
 
   Future<void> _applyBounds() async {
-    final b = m.s[_boundsKey];
+    final b = _storedBounds;
     if (b is List && b.length == 4 && b.every((x) => x is num)) {
       final r = Rect.fromLTWH((b[0] as num).toDouble(), (b[1] as num).toDouble(), (b[2] as num).toDouble(), (b[3] as num).toDouble());
       // окно, ушедшее за пределы экранов (отключили монитор), возвращаем на место
@@ -114,7 +137,7 @@ class DesktopWindow with WindowListener {
   bool embedded = false;
 
   Future<void> applyLayer() async {
-    final layer = m.s['ui_layer'];
+    final layer = _layer;
     if (layer == 'desktop') {
       if (embedded) return;
       await windowManager.setAlwaysOnTop(false);
@@ -151,7 +174,7 @@ class DesktopWindow with WindowListener {
   /// Акрил или слюда включены и работают (под ярлыками эффект невозможен).
   bool get backdropActive {
     final kind = m.s['ui_backdrop'];
-    if (embedded || m.s['ui_layer'] == 'desktop') return false;
+    if (embedded || _layer == 'desktop') return false;
     return (kind == 'acrylic' && acrylicSupported) || (kind == 'mica' && micaSupported);
   }
 
@@ -223,7 +246,14 @@ class DesktopWindow with WindowListener {
   Future<void> _saveBounds() async {
     if (_room > 0) return;
     final r = await windowManager.getBounds();
-    m.s[_boundsKey] = [r.left.roundToDouble(), r.top.roundToDouble(), r.width.roundToDouble(), r.height.roundToDouble()];
+    final b = [r.left.roundToDouble(), r.top.roundToDouble(), r.width.roundToDouble(), r.height.roundToDouble()];
+    if (isBlock) {
+      final d = m.detached[blockKey];
+      if (d is! Map) return; // блок уже вернули в панель
+      d['b'] = b;
+    } else {
+      m.s[_boundsKey] = b;
+    }
     m.save();
   }
 
@@ -241,6 +271,12 @@ class DesktopWindow with WindowListener {
   /// Крестик окна: при значке в трее панель прячется, выход — из меню трея.
   @override
   void onWindowClose() async {
+    if (isBlock) {
+      // Alt+F4 у блока — вернуть его в панель; главное окно закроет это окно само
+      m.attachBlock(blockKey!);
+      Timer(const Duration(seconds: 3), quit); // если главное окно не ответило
+      return;
+    }
     if (hasTray) {
       await _saveBounds();
       m.flushSave();
@@ -266,7 +302,7 @@ class DesktopWindow with WindowListener {
     final scale = ((m.s['ui_scale'] as num?) ?? 1).toDouble();
     final w = need.width * scale + 24, h = need.height * scale + 24;
     final b = await windowManager.getBounds();
-    final bottomLayer = m.s['ui_layer'] == 'bottom';
+    final bottomLayer = _layer == 'bottom';
     if (embedded) return open(); // встроенное в рабочий стол окно не раздвигаем
     if (b.width >= w && b.height >= h && !bottomLayer) return open();
     if (_room == 0) _restore = b;

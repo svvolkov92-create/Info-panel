@@ -177,7 +177,7 @@ class Storage {
   // ---------- одна копия программы ----------
   // Тот же системный флаг, что у Python-версии: обе версии не могут работать с данными одновременно.
   static const _mutexName = r'Local\DesktopPanelSingleInstance';
-  static const windowTitle = 'Информационная панель';
+  static String windowTitle = 'Информационная панель'; // у окна откреплённого блока — своё
 
   /// true — эта копия единственная. wait — подождать, пока закроется прежняя (перезапуск).
   bool acquireSingleInstance({bool wait = false}) {

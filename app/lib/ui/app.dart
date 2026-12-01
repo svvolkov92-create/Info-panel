@@ -1,12 +1,14 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:window_manager/window_manager.dart' show windowManager;
 import 'package:flutter/services.dart';
 
 import '../core/core.dart';
 import '../core/model.dart';
 import 'desktop.dart';
 import 'gtd.dart';
+import 'multi.dart';
 import 'notes.dart';
 import 'panel.dart';
 import 'scope.dart';
@@ -18,17 +20,18 @@ import 'widgets.dart';
 import 'windows.dart';
 
 class PanelApp extends StatefulWidget {
-  const PanelApp({super.key, required this.m, this.desk, this.sys});
+  const PanelApp({super.key, required this.m, this.desk, this.sys, this.multi});
   final PanelModel m;
   final DesktopWindow? desk;
   final SystemIntegration? sys;
+  final MultiWindows? multi; // главное окно: откреплённые блоки
 
   @override
   State<PanelApp> createState() => _PanelAppState();
 }
 
 class _PanelAppState extends State<PanelApp> {
-  late final AppActions actions = AppActions(widget.m, widget.desk);
+  late final AppActions actions = AppActions(widget.m, widget.desk, widget.multi);
   late final Widget home = Home(desk: widget.desk, actions: actions, sys: widget.sys);
   // Тема строится один раз на каждый режим плотности: новая тема при каждом изменении
   // заставляла бы перестраивать всё приложение.
@@ -263,7 +266,7 @@ class _HomeState extends State<Home> {
       child: Scaffold(
         backgroundColor: C.window,
         body: Stack(children: [
-          Positioned.fill(child: PanelView(desk: desk)),
+          Positioned.fill(child: desk != null && desk.isBlock ? BlockWindowView(desk: desk) : PanelView(desk: desk)),
           if (desk != null && desk.widgetMode) Positioned.fill(child: ResizeGrips(desk: desk)),
           Positioned.fill(child: Toasts(onOpen: (id) => widget.actions.openCard(context, id))),
         ]),
@@ -274,9 +277,29 @@ class _HomeState extends State<Home> {
 
 /// Окна и диалоги. У виджета на время окна площадь раздвигается (DesktopWindow.withRoom).
 class AppActions implements PanelActions {
-  AppActions(this.m, this.desk);
+  AppActions(this.m, this.desk, [this.multi]);
   final PanelModel m;
   final DesktopWindow? desk;
+  final MultiWindows? multi;
+
+  @override
+  bool get canDetach => multi?.ready ?? false;
+
+  /// Блок — в отдельное окно рядом с панелью: слева от неё, а если там край экрана — справа.
+  @override
+  Future<void> detachBlock(String key) async {
+    if (!canDetach) return;
+    final b = await windowManager.getBounds();
+    final n = m.detached.length;
+    const w = 320.0, h = 380.0;
+    var left = b.left - w - 12;
+    if (left < 0) left = b.right + 12;
+    final top = b.top + 40 + 36.0 * n;
+    m.detachBlock(key, [left.roundToDouble(), top.roundToDouble(), w, h]);
+  }
+
+  @override
+  void attachBlock(String key) => m.attachBlock(key);
 
   Future<T?> _show<T>(BuildContext context, Size need, Widget Function() child) {
     Future<T?> open() => showDialog<T>(

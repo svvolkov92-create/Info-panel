@@ -5,21 +5,27 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'core/model.dart';
+import 'core/storage.dart';
+import 'smoke.dart';
 import 'ui/app.dart';
 import 'ui/desktop.dart';
+import 'ui/multi.dart';
 import 'ui/system.dart';
 
 Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
-  final m = PanelModel();
+  final storage = Storage();
   FlutterError.onError = (details) {
     FlutterError.presentError(details);
-    m.storage.logError('${details.exceptionAsString()}\n${details.stack}');
+    storage.logError('${details.exceptionAsString()}\n${details.stack}');
   };
   PlatformDispatcher.instance.onError = (error, stack) {
-    m.storage.logError('$error\n$stack');
+    storage.logError('$error\n$stack');
     return true;
   };
+  // окно откреплённого блока запускается тем же exe, но в своём движке — у него своя дорога
+  if (await runBlockWindowIfAny((m, desk) => PanelApp(m: m, desk: desk))) return;
+  final m = PanelModel(storage: storage);
   if (!m.storage.acquireSingleInstance(wait: args.contains('--restart'))) {
     // панель уже работает: показываем её и выходим; если это прежняя версия — объясняем
     if (!m.storage.activateExisting()) runApp(const AlreadyRunningApp());
@@ -27,14 +33,21 @@ Future<void> main(List<String> args) async {
   }
   m.load(demo: kIsWeb ? demoData(DateTime.now()) : null);
   DesktopWindow? desk;
+  MultiWindows? multi;
   if (isDesktop) {
     desk = DesktopWindow(m);
     await desk.init();
+    multi = MultiWindows(m);
+    await multi.init();
   }
   final sys = SystemIntegration(m, desk);
   await sys.init();
   m.start();
-  runApp(PanelApp(m: m, desk: desk, sys: sys));
+  runApp(PanelApp(m: m, desk: desk, sys: sys, multi: multi));
+  final smoke = args.where((a) => a.startsWith('--smoke=')).firstOrNull;
+  if (smoke != null && desk != null && multi != null) {
+    await runSmoke(smoke.substring(8), m, desk, multi);
+  }
 }
 
 /// Запущена прежняя (Python) версия панели — работать с одними данными вдвоём нельзя.
