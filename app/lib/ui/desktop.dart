@@ -90,9 +90,10 @@ class DesktopWindow with WindowListener {
 
   Future<void> quit() async {
     if (isBlock) {
-      await _saveBounds();
+      // destroy() у window_manager завершает всё приложение (PostQuitMessage) — окну блока нужно просто закрыться
+      _boundsTimer?.cancel();
       await windowManager.setPreventClose(false);
-      await windowManager.destroy();
+      await windowManager.close();
       return;
     }
     _boundsTimer?.cancel();
