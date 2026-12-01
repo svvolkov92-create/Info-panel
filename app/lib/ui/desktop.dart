@@ -188,6 +188,11 @@ class DesktopWindow with WindowListener {
     }
     await windowManager.setAlwaysOnTop(layer == 'top');
     await windowManager.setAlwaysOnBottom(layer == 'bottom');
+    if (isBlock) {
+      // окну блока лишние перестройки окна (слоистость, фон DWM) не нужны, если эффектов нет
+      if (backdropActive) await applyBackdrop();
+      return;
+    }
     await windowManager.setOpacity(backdropActive ? 1 : ((m.s['alpha'] as num?) ?? 1).toDouble().clamp(0.3, 1.0));
     await applyBackdrop();
   }
