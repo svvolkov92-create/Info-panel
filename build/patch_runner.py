@@ -19,4 +19,25 @@ if "DesktopMultiWindowSetWindowCreatedCallback" not in src:
     RegisterPlugins(flutter_view_controller->engine());
   });""", 1)
     open(path, "w", encoding="utf-8").write(src)
+
+# Impeller + несколько движков (окна блоков) роняли flutter_windows.dll — рисуем через Skia.
+def no_impeller(path, anchor):
+    try:
+        src = open(path, encoding="utf-8").read()
+    except FileNotFoundError:
+        print("skip", path)
+        return
+    line = "set_impeller_switch(flutter::ImpellerSwitch::Disabled)"
+    if line in src:
+        return
+    assert anchor in src, path + ": anchor not found"
+    src = src.replace(anchor, anchor + "\n  project." + line + ";", 1)
+    open(path, "w", encoding="utf-8").write(src)
+    print("impeller off:", path)
+
+import os
+if len(sys.argv) > 2:
+    no_impeller(sys.argv[2], 'flutter::DartProject project(L"data");')
+if len(sys.argv) > 3:
+    no_impeller(os.path.realpath(sys.argv[3]), 'flutter::DartProject project(L"data");')
 print("runner patched")
