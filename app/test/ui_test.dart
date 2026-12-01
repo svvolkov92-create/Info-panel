@@ -260,7 +260,10 @@ void main() {
     expect(find.text('Отпуск в феврале'), findsWidgets);
     await tester.tap(find.text('Отпуск в феврале').last);
     await tester.pumpAndSettle();
-    await tester.tapOnText(find.textRange.ofSubstring('Байкал').last); // [[ссылка]] открывает другую заметку
+    expect(find.textContaining('Алтай или Байкал'), findsOneWidget); // [[ссылка]] показана словом
+    await tester.tap(find.byTooltip('К списку'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Байкал').last);
     await tester.pumpAndSettle();
     expect(find.textContaining('Ольхон'), findsOneWidget);
     await tester.tap(find.byIcon(Icons.close).last);
