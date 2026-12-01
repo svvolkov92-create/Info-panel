@@ -92,8 +92,10 @@ jobs:
           mkdir -p "$RUNNER_TEMP/smoke-appdata"
           RES="$RUNNER_TEMP/smoke.json"
           set +e
-          timeout 120 ./build/windows/x64/runner/Release/DesktopPanel.exe "--smoke=$(cygpath -w "$RES")"
-          echo "exit code $?"
+          EXE="$(cygpath -w ./build/windows/x64/runner/Release/DesktopPanel.exe)"
+          WRES="$(cygpath -w "$RES")"
+          powershell -NoProfile -Command "\$p = Start-Process -FilePath '$EXE' -ArgumentList '--smoke=$WRES' -PassThru; if (-not \$p.WaitForExit(120000)) { \$p.Kill(); 'TIMEOUT' }; 'exit code 0x{0:X8}' -f \$p.ExitCode"
+          powershell -NoProfile -Command "Get-WinEvent -FilterHashtable @{LogName='Application'; StartTime=(Get-Date).AddMinutes(-5)} -MaxEvents 10 -ErrorAction SilentlyContinue | Where-Object { \$_.ProviderName -match 'Application Error|Windows Error Reporting' } | Format-List TimeCreated,ProviderName,Message" || true
           set -e
           ls -la "$RUNNER_TEMP/smoke-appdata" "$RUNNER_TEMP/smoke-appdata/DesktopPanel" || true
           echo "SMOKE RESULT:"; cat "$RES" || echo "no result file"

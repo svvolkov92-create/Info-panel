@@ -164,7 +164,9 @@ Future<bool> runBlockWindowIfAny(Widget Function(PanelModel m, DesktopWindow des
   await self.setWindowMethodHandler((call) async {
     switch (call.method) {
       case 'reload':
+        step('перечитываю');
         m.reloadFromDisk();
+        step('перечитал');
         return true;
       case 'close':
         unawaited(desk.quit());
@@ -184,5 +186,7 @@ Future<bool> runBlockWindowIfAny(Widget Function(PanelModel m, DesktopWindow des
   m.start();
   runApp(app(m, desk));
   step('интерфейс запущен');
+  WidgetsBinding.instance.addPostFrameCallback((_) => step('первый кадр нарисован'));
+  Timer(const Duration(seconds: 2), () => step('живо через 2 с'));
   return true;
 }

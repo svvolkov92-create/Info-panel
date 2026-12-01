@@ -43,8 +43,11 @@ Future<void> runSmoke(String out, PanelModel m, DesktopWindow desk, MultiWindows
     step('окно ответило: $first');
 
     // главное окно → окно блока
+    step('добавляю задачу');
     m.addTask('проверка связи');
+    step('сохраняю');
     m.flushSave();
+    step('сохранено, жду окно блока');
     final want = m.tasks.length;
     r['main_to_block'] = await waitFor(() async {
       final st = await multi.query('notes', 'state');
@@ -52,10 +55,12 @@ Future<void> runSmoke(String out, PanelModel m, DesktopWindow desk, MultiWindows
     }, seconds: 10);
 
     // окно блока → главное окно
+    step('главное → блок: ${r['main_to_block']}');
     final notesBefore = m.allNotes.length;
     await multi.query('notes', 'smoke_add');
     r['block_to_main'] = await waitFor(() async => m.allNotes.length == notesBefore + 1 ? true : null, seconds: 10);
 
+    step('блок → главное: ${r['block_to_main']}');
     m.attachBlock('notes');
     r['windows_after'] = await waitFor(() async {
       final n = await multi.windowCount();
