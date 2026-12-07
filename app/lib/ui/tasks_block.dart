@@ -449,7 +449,7 @@ class _TaskRowState extends State<TaskRow> {
       meta.add(('$sd/${subs.length} ${t['open'] == true ? 'подзадач, скрыть' : 'подзадач'}', sd == subs.length ? C.ok : C.muted, () => m.toggleOpen(id)));
     }
     final rule = m.ruleOf(t);
-    if (rule != null) meta.add(('↻ ${ruleText(rule)}', C.muted, null));
+    if (rule != null) meta.add(('↻ ${m.repeatLabel(t)}', C.muted, null));
     if (t['pomos'] is num) meta.add(('● ${t['pomos']}', C.accent, null));
     if (m.s['pomo_task'] == id) meta.add(('в помодоро', C.rest, null));
     if ('${t['note'] ?? ''}'.trim().isNotEmpty) meta.add(('заметка', C.muted, () => sc.actions.openCard(context, id)));

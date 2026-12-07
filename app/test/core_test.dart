@@ -448,4 +448,35 @@ void main() {
       expect(m.backlinks(r).map((n) => n['id']), [id]);
     });
   });
+
+  group('повторы', () {
+    test('через N дней после выполнения', () {
+      final m = makeModel(demo: {'tasks': [{'id': 'p', 'text': 'Полить цветы', 'date': '2026-11-23', 'done': false}]});
+      m.setRepeat('p', 'a5');
+      expect(m.repeatLabel(m.findTask('p')!), 'через 5 дней после выполнения');
+      m.generateRecurring();
+      expect(m.tasks.length, 1); // по календарю не создаётся
+      m.toggleTask('p');
+      final next = m.tasks.firstWhere((t) => (t as Map)['spawned_by'] == 'p') as Map;
+      expect(next['date'], '2026-11-28');
+      m.toggleTask('p'); // отметку сняли — следующая пропала
+      expect(m.tasks.where((t) => (t as Map)['spawned_by'] == 'p'), isEmpty);
+    });
+
+    test('конец серии', () {
+      final m = makeModel(demo: {'tasks': [{'id': 'r', 'text': 'Зарядка', 'date': '2026-11-20', 'done': true}]});
+      m.setRepeat('r', 'daily');
+      m.setRepeatUntil('r', DateTime(2026, 11, 22));
+      expect(m.repeatLabel(m.findTask('r')!), 'каждый день, до 22 ноября');
+      m.generateRecurring();
+      expect(m.tasks.length, 1); // 23-е уже после конца серии
+      m.setRepeatUntil('r', null);
+      m.generateRecurring();
+      expect(m.tasks.length, 2);
+      m.setRepeat('r', 'a3');
+      m.setRepeatUntil('r', DateTime(2026, 11, 24));
+      m.toggleTask(m.tasks.last['id'] as String); // 23+3 = 26-е позже конца
+      expect(m.tasks.where((t) => (t as Map)['spawned_by'] != null), isEmpty);
+    });
+  });
 }

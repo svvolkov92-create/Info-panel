@@ -491,6 +491,7 @@ class PanelModel extends ChangeNotifier {
       final r = x as Json;
       final start = tryIso(r['start']);
       if (!ruleMatches(r['rule'] as String?, today, start) || '${r['last'] ?? ''}'.compareTo(t0) >= 0) continue;
+      if (r['until'] is String && t0.compareTo(r['until'] as String) > 0) continue; // серия закончилась
       if (tasks.any((t) => (t as Json)['rec'] == r['id'] && t['done'] != true)) continue;
       tasks.add(<String, dynamic>{
         'id': newId(), 'text': r['text'], 'date': t0, 'done': false,
@@ -620,9 +621,12 @@ class PanelModel extends ChangeNotifier {
       t['done_at'] = iso(today);
       t['date'] ??= iso(today); // сделанное действие без даты попадает в сегодняшний день
       addLog(t, 'выполнена');
+      _spawnAfterDone(t);
     } else {
       t.remove('done_at');
       addLog(t, 'снова открыта');
+      // отметку сняли — следующий повтор, созданный этой отметкой, больше не нужен
+      tasks.removeWhere((x) => (x as Json)['spawned_by'] == t['id'] && x['done'] != true);
     }
     afterTasksChanged();
     if (t['done'] == true) showUndo('Выполнена «${short(t['text'] as String, 22)}»');
@@ -812,6 +816,40 @@ class PanelModel extends ChangeNotifier {
   }
 
   String? ruleOf(Json t) => findRec(t['rec'])?['rule'] as String?;
+
+  /// «↻ каждый понедельник, до 1 марта» для показа у задачи.
+  String repeatLabel(Json t) => repeatText(findRec(t['rec']));
+
+  String? untilOf(Json t) => findRec(t['rec'])?['until'] as String?;
+
+  /// Конец серии повторов (null — без конца).
+  void setRepeatUntil(String id, DateTime? until) {
+    final r = findRec(findTask(id)?['rec']);
+    if (r == null) return;
+    if (until == null) {
+      r.remove('until');
+    } else {
+      r['until'] = iso(until);
+    }
+    afterTasksChanged();
+  }
+
+  /// Повтор «через N дней после выполнения»: следующая задача появляется, когда отметили эту.
+  void _spawnAfterDone(Json t) {
+    final r = findRec(t['rec']);
+    final rule = r?['rule'] as String?;
+    if (r == null || rule == null || !rule.startsWith('a')) return;
+    final n = int.tryParse(rule.substring(1)) ?? 1;
+    final next = addDays(today, n);
+    if (r['until'] is String && iso(next).compareTo(r['until'] as String) > 0) return;
+    if (tasks.any((x) => (x as Json)['rec'] == r['id'] && x['done'] != true)) return;
+    tasks.add(<String, dynamic>{
+      'id': newId(), 'text': r['text'], 'date': iso(next), 'done': false,
+      'priority': r['priority'], 'eis': r['eis'], 'time': r['time'], 'rec': r['id'], 'spawned_by': t['id'],
+      'created': nowStr(_now()), 'log': [[nowStr(_now()), 'создана повтором после выполнения']],
+    }..removeWhere((k, v) => v == null));
+    r['last'] = iso(next);
+  }
 
   void toggleOpen(String id) {
     final t = findTask(id);

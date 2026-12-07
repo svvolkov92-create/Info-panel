@@ -445,6 +445,7 @@ List<String> pastedLines(String text) => text
 /// daily, weekdays, w{день}, d{N}, W{N}:{день}, m{число}, m{k}:{день}, mL{день}.
 bool ruleMatches(String? rule, DateTime d, [DateTime? start]) {
   if (rule == null || rule.isEmpty) return false;
+  if (rule.startsWith('a')) return false; // «через N дней после выполнения» — по отметке, не по календарю
   if (rule == 'daily') return true;
   if (rule == 'weekdays') return wd(d) < 5;
   start ??= d;
@@ -494,6 +495,7 @@ String ruleText(String? rule) {
   if (rule == 'daily') return 'каждый день';
   if (rule == 'weekdays') return 'по будням';
   try {
+    if (rule.startsWith('a')) return 'через ${pluralDays(int.parse(rule.substring(1)))} после выполнения';
     if (rule.startsWith('d')) {
       final n = int.parse(rule.substring(1));
       return n == 1 ? 'каждый день' : 'каждые ${pluralDays(n)}';
@@ -597,3 +599,11 @@ String taskEditLine(Map t, DateTime today) {
 
 /// Метка для показа: «#работа» или контекст «@телефон».
 String tagLabel(String g) => g.startsWith('@') ? g : '#$g';
+
+/// Повтор целиком: правило и, если задан, конец серии — «каждый понедельник, до 1 марта».
+String repeatText(Map? r) {
+  if (r == null) return '';
+  final base = ruleText(r['rule'] as String?);
+  final until = tryIso(r['until']);
+  return until == null ? base : '$base, до ${until.day} ${monthsGen[until.month - 1]}';
+}

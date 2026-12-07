@@ -506,8 +506,15 @@ class RepeatDialog extends StatefulWidget {
 
 class _RepeatDialogState extends State<RepeatDialog> {
   String mode = 'days';
-  int nDays = 2, nWeeks = 2, mday = 1, wdW = 0, wdM = 0, ord = 0;
+  int nDays = 2, nWeeks = 2, mday = 1, wdW = 0, wdM = 0, ord = 0, nAfter = 7;
   bool inited = false;
+  final untilCtl = TextEditingController();
+
+  @override
+  void dispose() {
+    untilCtl.dispose();
+    super.dispose();
+  }
 
   void _init(PanelModel m) {
     final t = m.findTask(widget.id)!;
@@ -516,8 +523,13 @@ class _RepeatDialogState extends State<RepeatDialog> {
     wdW = wdM = wd(d);
     ord = ((d.day - 1) ~/ 7).clamp(0, 3);
     final cur = m.ruleOf(t) ?? '';
+    final until = tryIso(m.untilOf(t));
+    if (until != null) untilCtl.text = '${until.day.toString().padLeft(2, '0')}.${until.month.toString().padLeft(2, '0')}.${until.year}';
     try {
-      if (cur.startsWith('d')) {
+      if (cur.startsWith('a')) {
+        mode = 'after';
+        nAfter = int.parse(cur.substring(1));
+      } else if (cur.startsWith('d')) {
         mode = 'days';
         nDays = int.parse(cur.substring(1));
       } else if (cur.startsWith('W')) {
@@ -552,6 +564,7 @@ class _RepeatDialogState extends State<RepeatDialog> {
         'days' => nDays == 1 ? 'daily' : 'd$nDays',
         'weeks' => nWeeks == 1 ? 'w$wdW' : 'W$nWeeks:$wdW',
         'monthday' => 'm$mday',
+        'after' => 'a$nAfter',
         _ => ord == 4 ? 'mL$wdM' : 'm${ord + 1}:$wdM',
       };
 
@@ -611,17 +624,42 @@ class _RepeatDialogState extends State<RepeatDialog> {
           const SizedBox(width: 6),
           wdPick(wdM, (x) => wdM = x),
         ]),
+        radio('after', [Text('Через ', style: T.small), num(nAfter, 1, 365, (x) => nAfter = x), Text(' дн. после выполнения', style: T.small)]),
+        const SizedBox(height: 10),
+        Row(children: [
+          Text('Закончить: ', style: T.small),
+          SizedBox(
+            width: 170,
+            child: TextField(
+              controller: untilCtl,
+              style: T.small,
+              decoration: const InputDecoration(isDense: true, hintText: 'без конца, или 01.03'),
+              onChanged: (_) => setState(() {}),
+            ),
+          ),
+        ]),
         const SizedBox(height: 8),
-        Text('↻ ${ruleText(rule)}', style: T.small.copyWith(color: C.rest)),
+        Text('↻ ${repeatText({'rule': rule, 'until': _until(m) == null ? null : iso(_until(m)!)})}', style: T.small.copyWith(color: C.rest)),
+        if (untilCtl.text.trim().isNotEmpty && _until(m) == null)
+          Text('Не понимаю дату — напишите, например, 01.03 или 1 марта', style: T.tiny.copyWith(color: C.warn)),
       ]),
       actions: [
         Btn('Отмена', () => Navigator.pop(context), color: C.muted, size: 13),
         Btn('Сохранить', () {
+          if (untilCtl.text.trim().isNotEmpty && _until(m) == null) return;
           m.setRepeat(widget.id, rule);
+          m.setRepeatUntil(widget.id, _until(m));
           Navigator.pop(context);
         }, size: 13, bold: true),
       ],
     );
+  }
+}
+
+extension on _RepeatDialogState {
+  DateTime? _until(PanelModel m) {
+    final s = untilCtl.text.trim();
+    return s.isEmpty ? null : parseDate(s, m.today);
   }
 }
 

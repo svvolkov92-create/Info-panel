@@ -170,8 +170,8 @@ class _TaskCardState extends State<TaskCard> {
                       Pill(t['time'] != null ? 'Время: ${t['time']}' : 'Время…', t['time'] != null, () => a.askTime(context, id)),
                       for (final (label, value) in [('Без повтора', null), ('Каждый день', 'daily'), ('По будням', 'weekdays'), ('Каждую неделю', 'w$w')])
                         Pill(label, rule == value, () => m.setRepeat(id, value), color: C.rest),
-                      if (rule != null && !basicRules.contains(rule) && rule != 'w$w')
-                        Pill('↻ ${ruleText(rule)}', true, () => a.askRepeat(context, id), color: C.rest)
+                      if (rule != null && ((!basicRules.contains(rule) && rule != 'w$w') || m.untilOf(t) != null))
+                        Pill('↻ ${m.repeatLabel(t)}', true, () => a.askRepeat(context, id), color: C.rest)
                       else
                         Pill('Другое…', false, () => a.askRepeat(context, id), color: C.rest),
                     ]),
