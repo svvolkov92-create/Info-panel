@@ -185,8 +185,33 @@ class SettingsDialog extends StatelessWidget {
                     if (Storage.persistent) ...[
                       const SectionLabel('Данные'),
                       Text('Папка: ${m.storage.dataDir}', style: T.tiny),
+                      if (m.storage.customDir)
+                        Text('Своё место окна и слой у каждого компьютера; задачи, заметки и настройки — общие.', style: T.tiny.copyWith(color: C.faint)),
                       Wrap(spacing: 12, children: [
                         Btn('Открыть папку с данными', () => m.storage.openExternal(m.storage.dataDir), pad: 0),
+                        if (isDesktop)
+                          Btn('Перенести в облачную папку…', () => inputDialog(
+                                context,
+                                'Папка для данных',
+                                'Например, папка в OneDrive или на Яндекс Диске. Укажите её на каждом компьютере — '
+                                    'панели будут работать с одними данными и сливать изменения. Если в папке данных ещё нет, '
+                                    'туда скопируются нынешние. Панель перезапустится.',
+                                [('Путь к папке', m.storage.customDir ? m.storage.dataDir : '')],
+                                (v) {
+                                  final err = m.storage.setDataDir(v[0]);
+                                  if (err != null) return err;
+                                  m.flushSave();
+                                  desk?.restart();
+                                  return null;
+                                },
+                                okText: 'Перенести',
+                              ),
+                              pad: 0),
+                        if (isDesktop && m.storage.customDir)
+                          Btn('Вернуть стандартную', () {
+                            m.storage.setDataDir(null);
+                            desk?.restart();
+                          }, color: C.muted, pad: 0),
                         Btn('Журнал ошибок', () => m.storage.openExternal(m.storage.logPath), color: C.muted),
                       ]),
                       const SizedBox(height: 4),

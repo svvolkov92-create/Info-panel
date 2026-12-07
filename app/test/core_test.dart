@@ -1,7 +1,9 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:desktop_panel/core/core.dart';
 import 'package:desktop_panel/core/ics.dart';
+import 'package:desktop_panel/core/merge.dart';
 import 'package:desktop_panel/core/model.dart';
 import 'package:desktop_panel/core/notes.dart';
 import 'package:desktop_panel/core/storage.dart';
@@ -523,6 +525,74 @@ void main() {
       expect(m.meetingsOn(DateTime(2026, 11, 23)).map((x) => x.title), ['Звонок', 'Обед']);
       m.removeIcs(0);
       expect(m.meetingsOn(DateTime(2026, 11, 23)).map((x) => '${x.title}${x.cal}'), ['Обед0']);
+    });
+  });
+
+  group('слияние данных', () {
+    Map<String, dynamic> t(String id, String text, {bool done = false}) => {'id': id, 'text': text, 'done': done};
+
+    test('правки разных задач с двух сторон сохраняются обе', () {
+      final base = {'tasks': [t('a', 'A'), t('b', 'B'), t('c', 'C')], 'settings': {'x': 1, 'y': 1}};
+      final ours = {'tasks': [t('a', 'A', done: true), t('b', 'B'), t('c', 'C'), t('n1', 'наша новая')], 'settings': {'x': 2, 'y': 1}};
+      final theirs = {'tasks': [t('a', 'A'), t('b', 'B изменена'), t('n2', 'их новая')], 'settings': {'x': 1, 'y': 3}};
+      final r = mergeData(base, ours, theirs);
+      expect([for (final x in r['tasks'] as List) '${x['id']}:${x['text']}:${x['done']}'],
+          ['a:A:true', 'b:B изменена:false', 'n1:наша новая:false', 'n2:их новая:false']); // c удалили там
+      expect(r['settings'], {'x': 2, 'y': 3});
+    });
+
+    test('одна задача: разные поля сливаются, одинаковое поле — побеждает наше', () {
+      final base = {'tasks': [{'id': 'a', 'text': 'A', 'priority': 'low'}]};
+      final ours = {'tasks': [{'id': 'a', 'text': 'A!', 'priority': 'low'}]};
+      final theirs = {'tasks': [{'id': 'a', 'text': 'A?', 'priority': 'high'}]};
+      expect(mergeData(base, ours, theirs)['tasks'], [{'id': 'a', 'text': 'A!', 'priority': 'high'}]);
+    });
+
+    test('удалили здесь, а там не трогали — не возвращается; там поменяли — остаётся', () {
+      final base = {'tasks': [t('a', 'A'), t('b', 'B')]};
+      final ours = {'tasks': <dynamic>[]};
+      final theirs = {'tasks': [t('a', 'A'), t('b', 'B правка')]};
+      expect([for (final x in mergeData(base, ours, theirs)['tasks'] as List) x['id']], ['b']);
+    });
+
+    test('конфликтная копия без общего предка — объединение', () {
+      final ours = {'tasks': [t('a', 'A')], 'note_list': [{'id': 'n', 'text': 'x'}]};
+      final theirs = {'tasks': [t('b', 'B')], 'note_list': [{'id': 'n', 'text': 'y'}]};
+      final r = mergeData(null, ours, theirs);
+      expect([for (final x in r['tasks'] as List) x['id']], ['a', 'b']);
+      expect((r['note_list'] as List).single['text'], 'x');
+    });
+
+    test('две копии программы пишут один файл — изменения не теряются', () {
+      final dir = Directory.systemTemp.createTempSync('panel_merge');
+      PanelModel open() => PanelModel(storage: Storage(dirPath: dir.path), clock: () => today.add(const Duration(hours: 9)), network: false)
+        ..load();
+      final first = open();
+      first.addTask('общая задача');
+      first.flushSave();
+      final a = open(), b = open();
+      a.addTask('из окна панели');
+      a.flushSave();
+      b.addTask('из окна блока');
+      b.s['ui_bounds'] = [1.0, 2.0, 3.0, 4.0]; // своё у каждого компьютера — не попадает в общие данные других
+      b.flushSave();
+      final c = open();
+      expect(c.tasks.map((x) => (x as Map)['text']).toSet(), {'общая задача', 'из окна панели', 'из окна блока'});
+      expect(b.tasks.length, 3); // сам писавший тоже видит всё
+    });
+
+    test('конфликтные копии облака сливаются и убираются', () {
+      final dir = Directory.systemTemp.createTempSync('panel_conflict');
+      final m = PanelModel(storage: Storage(dirPath: dir.path), clock: () => today.add(const Duration(hours: 9)), network: false)..load();
+      m.addTask('здесь');
+      m.flushSave();
+      File('${dir.path}/data-WORK-PC.json').writeAsStringSync(jsonEncode({
+        'tasks': [{'id': 'zz', 'text': 'с работы', 'date': '2026-11-23', 'done': false}],
+      }));
+      expect(m.mergeConflictCopies(), 1);
+      expect(m.tasks.map((x) => (x as Map)['text']).toSet(), {'здесь', 'с работы'});
+      expect(File('${dir.path}/data-WORK-PC.json').existsSync(), isFalse);
+      expect(File('${dir.path}/data-WORK-PC.json.merged').existsSync(), isTrue);
     });
   });
 }

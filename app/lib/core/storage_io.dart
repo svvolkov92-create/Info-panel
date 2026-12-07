@@ -11,23 +11,110 @@ class Storage {
     final base = Platform.environment['APPDATA'] ??
         Platform.environment['HOME'] ??
         Directory.systemTemp.path;
-    dir = Directory(dirPath ?? '$base${Platform.pathSeparator}DesktopPanel');
+    home = Directory(dirPath ?? '$base${Platform.pathSeparator}DesktopPanel');
+    // данные можно держать в другой папке (например, облачной) — путь к ней в location.txt
+    var d = home;
+    try {
+      final loc = File('${home.path}${Platform.pathSeparator}location.txt');
+      if (dirPath == null && loc.existsSync()) {
+        final p = loc.readAsStringSync().trim();
+        if (p.isNotEmpty && Directory(p).existsSync()) d = Directory(p);
+      }
+    } catch (_) {}
+    dir = d;
   }
 
   static const bool persistent = true;
 
+  /// Своя папка программы на этом компьютере: журнал, настройки этого компьютера, путь к данным.
+  late final Directory home;
+
+  /// Папка с данными (data.json): своя или выбранная пользователем.
   late final Directory dir;
+
+  bool get customDir => dir.path != home.path;
+
+  /// Перенести данные в другую папку (или вернуть стандартную — path == null).
+  /// Если там данных нет, туда копируются нынешние. Действует после перезапуска.
+  String? setDataDir(String? path) {
+    final loc = File('${home.path}${Platform.pathSeparator}location.txt');
+    if (path == null) {
+      // возвращаемся в свою папку — забираем туда текущие данные
+      if (customDir) {
+        home.createSync(recursive: true);
+        for (final name in ['data.json', 'archive.json']) {
+          final from = File(_p(name));
+          if (from.existsSync()) from.copySync('${home.path}${Platform.pathSeparator}$name');
+        }
+      }
+      if (loc.existsSync()) loc.deleteSync();
+      return null;
+    }
+    final target = Directory(path.trim());
+    if (!target.existsSync()) return 'Такой папки нет';
+    if (target.absolute.path == dir.absolute.path) return 'Данные уже в этой папке';
+    for (final name in ['data.json', 'archive.json']) {
+      final from = File(_p(name));
+      final to = File('${target.path}${Platform.pathSeparator}$name');
+      if (from.existsSync() && !to.existsSync()) from.copySync(to.path);
+    }
+    home.createSync(recursive: true);
+    loc.writeAsStringSync(target.absolute.path);
+    return null;
+  }
+
+  File get _local => File('${home.path}${Platform.pathSeparator}local.json');
+
+  /// Настройки, которые принадлежат этому компьютеру (место окна, слой…), — не синхронизируются.
+  Map<String, dynamic> readLocal() {
+    try {
+      final v = jsonDecode(_local.readAsStringSync());
+      return v is Map<String, dynamic> ? v : {};
+    } catch (_) {
+      return {};
+    }
+  }
+
+  void writeLocal(Map<String, dynamic> v) {
+    try {
+      home.createSync(recursive: true);
+      final text = jsonEncode(v);
+      if (_local.existsSync() && _local.readAsStringSync() == text) return;
+      _local.writeAsStringSync(text);
+    } catch (_) {}
+  }
+
+  /// Конфликтные копии облака рядом с data.json («data-ПК.json», «data (2).json»…).
+  List<File> conflictCopies() {
+    if (!dir.existsSync()) return [];
+    return [
+      for (final e in dir.listSync())
+        if (e is File && _isConflict(e.uri.pathSegments.last)) e,
+    ];
+  }
+
+  static bool _isConflict(String name) {
+    final n = name.toLowerCase();
+    if (!n.startsWith('data') || !n.endsWith('.json')) return false;
+    if (n == 'data.json' || n == 'data.bak.json' || n.startsWith('data.corrupt-') || n.startsWith('data.json.')) return false;
+    return true;
+  }
   String? corrupt; // куда переложили испорченный data.json
   String? restored; // откуда восстановили данные
   bool blocked = false; // данные не разобрались — не пишем поверх
 
   File get _data => File(_p('data.json'));
   File get _bak => File(_p('data.bak.json'));
-  File get _log => File(_p('error.log'));
+  File get _log => File('${home.path}${Platform.pathSeparator}error.log');
   String _p(String name) => '${dir.path}${Platform.pathSeparator}$name';
 
+  /// Текст data.json, который эта копия программы видела последним (прочла или записала): общий предок для слияния.
+  String? lastSynced;
+
   Map<String, dynamic> _readJson(File f) {
-    final loaded = jsonDecode(f.readAsStringSync());
+    final text = f.readAsStringSync();
+    final loaded = jsonDecode(text);
+    if (f.path == _data.path) lastSynced = text;
     if (loaded is! Map<String, dynamic> || (loaded['tasks'] != null && loaded['tasks'] is! List)) {
       throw const FormatException('неожиданная структура файла');
     }
@@ -83,6 +170,7 @@ class Storage {
         raf.closeSync();
       }
       lastWritten = text;
+      lastSynced = text;
       // файл может на миг читать другое окно — тогда Windows не даёт переименовать, пробуем ещё
       for (var i = 0;; i++) {
         try {
@@ -185,9 +273,9 @@ class Storage {
 
   void logError(String text) {
     try {
-      dir.createSync(recursive: true);
+      home.createSync(recursive: true);
       if (_log.existsSync() && _log.lengthSync() > 1024 * 1024) {
-        final old = File(_p('error.old.log'));
+        final old = File('${home.path}${Platform.pathSeparator}error.old.log');
         if (old.existsSync()) old.deleteSync();
         _log.renameSync(old.path);
       }

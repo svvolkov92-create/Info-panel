@@ -43,6 +43,12 @@ class Storage {
   bool embedInDesktop() => false;
   void setCaptionButtons(bool show) {}
   String? lastWritten;
+  String? lastSynced;
+  bool get customDir => false;
+  String? setDataDir(String? path) => 'В браузере недоступно';
+  Map<String, dynamic> readLocal() => {};
+  void writeLocal(Map<String, dynamic> v) {}
+  List<Never> conflictCopies() => const [];
   String? readText() => null;
   Stream<void> dataChanges() => const Stream.empty();
   bool windowExists(String title) => false;

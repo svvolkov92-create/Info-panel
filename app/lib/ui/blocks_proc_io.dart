@@ -27,14 +27,15 @@ class DataSync {
 
   void check() {
     final text = m.storage.readText();
-    if (text == null || text == m.storage.lastWritten) return; // своя же запись
+    if (text == null || text == m.storage.lastSynced) return; // своя же запись или уже прочитано
     if (m.hasPendingSave) {
-      m.flushSave(); // своё только что сделанное изменение важнее
+      m.flushSave(); // есть несохранённое — запись сольёт обе версии
       return;
     }
     try {
       final d = jsonDecode(text);
       if (d is Map<String, dynamic>) {
+        m.storage.lastSynced = text;
         m.reloadFromDisk(d);
         onReload?.call();
       }

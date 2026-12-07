@@ -9,6 +9,7 @@ import 'package:flutter/foundation.dart';
 
 import 'core.dart';
 import 'ics.dart';
+import 'merge.dart';
 import 'notes.dart';
 import 'storage.dart';
 
@@ -173,6 +174,11 @@ class PanelModel extends ChangeNotifier {
         for (final k in defaultSettings().keys) {
           st.putIfAbsent(k, () => defaultSettings()[k]);
         }
+        // место окна, слой и прочее этого компьютера — из local.json, а не из общих данных
+        final local = storage.readLocal();
+        for (final k in localKeys) {
+          if (local.containsKey(k)) st[k] = local[k];
+        }
         for (final t in [...d['tasks'] as List, ...d['recurring'] as List]) {
           if (t is Map && t.remove('prio') == true) t.putIfAbsent('priority', () => 'high');
         }
@@ -251,6 +257,7 @@ class PanelModel extends ChangeNotifier {
     if (!replica) {
       maybeMorningReview();
       fetchIcs();
+      mergeConflictCopies();
     }
   }
 
@@ -413,6 +420,7 @@ class PanelModel extends ChangeNotifier {
         _checkMeetings(now);
         maybeWeeklyReview(now);
         if (now.minute % 30 == 0 && now.second == 0) fetchIcs();
+        if (now.second == 30) mergeConflictCopies();
       }
     } catch (e, st) {
       storage.logError('Ошибка таймера:\n$e\n$st');
@@ -1073,12 +1081,72 @@ class PanelModel extends ChangeNotifier {
     _saveTimer = Timer(saveDelay, flushSave);
   }
 
+  /// Настройки, которые принадлежат компьютеру, а не данным: при общей (облачной) папке у каждого ПК свои.
+  static const localKeys = ['ui_bounds', 'ui_bounds_window', 'detached', 'ui_mode', 'ui_layer', 'alpha', 'ui_scale',
+    'click_through', 'ui_backdrop', 'ui_glass'];
+
   void flushSave() {
     final pending = _saveTimer != null;
     _saveTimer?.cancel();
     _saveTimer = null;
+    final merged = _mergeDisk();
     storage.write(data);
-    if (pending) onSaved?.call();
+    storage.writeLocal({for (final k in localKeys) if (s.containsKey(k)) k: s[k]});
+    if (pending || merged) onSaved?.call();
+  }
+
+  /// Файл на диске поменял кто-то другой (окно блока, другой компьютер) — сливаем с нашим, а не затираем.
+  bool _mergeDisk() {
+    final base = storage.lastSynced;
+    if (base == null) return false;
+    final disk = storage.readText();
+    if (disk == null || disk == base) return false;
+    try {
+      final theirs = jsonDecode(disk), b = jsonDecode(base);
+      if (theirs is! Map<String, dynamic> || b is! Map<String, dynamic>) return false;
+      _adopt(mergeData(b, data, theirs));
+      return true;
+    } catch (e, st) {
+      storage.logError('Не удалось слить изменения из файла:\n$e\n$st');
+      return false;
+    }
+  }
+
+  void _adopt(Map<String, dynamic> merged) {
+    final mine = {for (final k in localKeys) if (s.containsKey(k)) k: s[k]};
+    data = jsonDecode(jsonEncode(merged)) as Json;
+    s.addAll(mine);
+    invalidate();
+    _meetings = null;
+    rebaseUndo();
+    scheduleMicrotask(() {
+      try {
+        notifyListeners();
+      } catch (_) {} // модель уже закрыта
+    });
+  }
+
+  /// Конфликтные копии облака («data-ДРУГОЙ-ПК.json»): добавляем из них всё, чего у нас нет, копию убираем.
+  int mergeConflictCopies() {
+    if (replica) return 0;
+    var n = 0;
+    for (final f in storage.conflictCopies()) {
+      try {
+        final theirs = jsonDecode(f.readAsStringSync());
+        if (theirs is! Map<String, dynamic>) continue;
+        _adopt(mergeData(null, data, theirs));
+        f.renameSync('${f.path}.merged');
+        n++;
+        storage.logError('Слита конфликтная копия ${f.path}');
+      } catch (e) {
+        storage.logError('Конфликтная копия ${f.path} не слилась: $e');
+      }
+    }
+    if (n > 0) {
+      save();
+      flash(n == 1 ? 'Слил изменения с другого компьютера' : 'Слил изменения с других компьютеров: $n', 'ok');
+    }
+    return n;
   }
 
   void flash(String text, [String color = 'accent']) {
