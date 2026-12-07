@@ -232,12 +232,72 @@ class BlockWindowView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scrollbar(
+    final full = Scrollbar(
       child: ListView(
         padding: const EdgeInsets.all(4),
         children: [BlockCard(blockKey: desk.blockKey!, gap: 0, window: desk)],
       ),
     );
+    return ValueListenableBuilder(
+      valueListenable: desk.capsule,
+      builder: (context, cap, _) {
+        if (!cap) return full;
+        return MouseRegion(
+          onEnter: (_) => desk.hoverCapsule(true),
+          onExit: (_) => desk.hoverCapsule(false),
+          child: ValueListenableBuilder(
+            valueListenable: desk.capsuleOpen,
+            builder: (context, open, _) => open ? full : _Capsule(desk: desk),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Свёрнутый блок: значок, число и название; потянуть — переставить к другому краю.
+class _Capsule extends StatelessWidget {
+  const _Capsule({required this.desk});
+  final DesktopWindow desk;
+
+  static const icons = {
+    'calendar': Icons.calendar_month, 'goals': Icons.flag_outlined, 'tasks': Icons.check_circle_outline,
+    'future': Icons.upcoming_outlined, 'week': Icons.view_week_outlined, 'pomo': Icons.timer_outlined,
+    'notes': Icons.sticky_note_2_outlined, 'stats': Icons.insights, 'events': Icons.event_outlined,
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final m = Scope.of(context).m;
+    final key = desk.blockKey!;
+    final count = switch (key) {
+      'tasks' => '${m.tasksFor(m.today).where((t) => t['done'] != true).length}',
+      'notes' => '${m.notes().length}',
+      'calendar' => '${m.today.day}',
+      'pomo' => m.pomoRunning ? '${(m.pomoLeft / 60).ceil()}′' : '',
+      _ => '',
+    };
+    return LayoutBuilder(builder: (context, c) {
+      final vertical = c.maxHeight > c.maxWidth;
+      final parts = [
+        Icon(icons[key] ?? Icons.widgets_outlined, size: 16, color: C.accent),
+        if (count.isNotEmpty) Text(count, style: T.small.copyWith(fontWeight: FontWeight.w600)),
+        if (!vertical) Flexible(child: Text(blockNames[key] ?? key, style: T.tiny, maxLines: 1, overflow: TextOverflow.ellipsis)),
+      ];
+      return Listener(
+        onPointerDown: (_) => desk.startDrag(),
+        child: Container(
+          decoration: BoxDecoration(color: C.block, borderRadius: BorderRadius.circular(19)),
+          alignment: Alignment.center,
+          padding: const EdgeInsets.all(6),
+          child: vertical
+              ? Column(mainAxisAlignment: MainAxisAlignment.center, children: [for (final p in parts) Padding(padding: const EdgeInsets.all(2), child: p)])
+              : Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  for (final p in parts) Padding(padding: const EdgeInsets.symmetric(horizontal: 3), child: p),
+                ]),
+        ),
+      );
+    });
   }
 }
 
@@ -319,6 +379,12 @@ class _BlockCardState extends State<BlockCard> {
             if (summary != null) Padding(padding: const EdgeInsets.only(left: 6), child: Text(summary, style: T.tiny)),
             if (!shut && trailing != null) trailing,
             if (detachBtn != null) detachBtn,
+            if (win != null)
+              ValueListenableBuilder(
+                valueListenable: win.capsule,
+                builder: (_, cap, __) => IconBtn(cap ? Icons.unfold_more : Icons.unfold_less,
+                    cap ? 'Не сворачивать в капсулу' : 'Свернуть в капсулу у края экрана', () => win.setCapsule(!cap), size: 13),
+              ),
             if (win != null) IconBtn(Icons.close_fullscreen, 'Вернуть в панель', () => sc.actions.attachBlock(blockKey), size: 13),
           ]),
         ),

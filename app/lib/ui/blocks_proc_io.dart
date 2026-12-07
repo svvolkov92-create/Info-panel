@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/widgets.dart';
+import 'package:window_manager/window_manager.dart' show windowManager;
 
 import '../core/core.dart';
 import '../core/model.dart';
@@ -158,10 +159,18 @@ Future<bool> runBlockProcessIfAny(List<String> args, Widget Function(PanelModel 
   runApp(app(m, desk));
   WidgetsBinding.instance.addPostFrameCallback((_) => step('первый кадр нарисован'));
   if (args.contains('--smoke-child')) {
-    Timer(const Duration(seconds: 3), () {
+    Timer(const Duration(seconds: 3), () async {
       m.addNote('Из окна блока');
       m.flushSave();
       step('заметка добавлена');
+      await desk.setCapsule(true);
+      await Future<void>.delayed(const Duration(milliseconds: 800));
+      final c = await windowManager.getBounds();
+      step('капсула ${c.width.round()}x${c.height.round()}');
+      await desk.setCapsule(false);
+      await Future<void>.delayed(const Duration(milliseconds: 800));
+      final f = await windowManager.getBounds();
+      step('развёрнута ${f.width.round()}x${f.height.round()}');
     });
   }
   return true;

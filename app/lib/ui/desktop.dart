@@ -54,7 +54,7 @@ class DesktopWindow with WindowListener {
     final widget = widgetMode;
     final options = WindowOptions(
       size: isBlock ? const Size(320, 380) : (widget ? const Size(340, 860) : const Size(980, 760)),
-      minimumSize: isBlock ? const Size(180, 90) : const Size(240, 240),
+      minimumSize: isBlock ? const Size(30, 30) : const Size(240, 240),
       skipTaskbar: widget,
       titleBarStyle: widget ? TitleBarStyle.hidden : TitleBarStyle.normal,
       backgroundColor: backdropActive ? Colors.transparent : C.bg,
@@ -71,6 +71,11 @@ class DesktopWindow with WindowListener {
     windowManager.addListener(this);
     await windowManager.setPreventClose(true);
     if (m.s['click_through'] == true && !isBlock) await setClickThrough(true);
+    if (isBlock && _det?['capsule'] == true) {
+      capsule.value = true;
+      await windowManager.setResizable(false);
+      await _placeCapsule();
+    }
   }
 
   /// Окно блока снова нужно: место берём из сохранённого, показываем.
@@ -268,7 +273,7 @@ class DesktopWindow with WindowListener {
   }
 
   Future<void> _saveBounds() async {
-    if (_room > 0) return;
+    if (_room > 0 || capsule.value) return;
     final r = await windowManager.getBounds();
     final b = [r.left.roundToDouble(), r.top.roundToDouble(), r.width.roundToDouble(), r.height.roundToDouble()];
     if (isBlock) {
@@ -282,10 +287,12 @@ class DesktopWindow with WindowListener {
   }
 
   @override
-  void onWindowMoved() => _scheduleBounds();
+  void onWindowMoved() => capsule.value ? _capsuleMoved() : _scheduleBounds();
 
   @override
-  void onWindowResized() => _scheduleBounds();
+  void onWindowResized() {
+    if (!capsule.value) _scheduleBounds();
+  }
 
   void _scheduleBounds() {
     _boundsTimer?.cancel();
@@ -349,6 +356,153 @@ class DesktopWindow with WindowListener {
   }
 
   /// Куда раздвинуть виджет: в сторону, где есть место, и не дальше краёв экрана.
+  // ===================== капсула у края экрана (окно откреплённого блока) =====================
+  /// Блок свёрнут в капсулу: маленькая плашка у края экрана, при наведении раскрывается.
+  final capsule = ValueNotifier<bool>(false);
+
+  /// Капсула сейчас раскрыта наведением.
+  final capsuleOpen = ValueNotifier<bool>(false);
+  String _edge = 'right';
+  Timer? _closeTimer;
+  bool _snapping = false;
+
+  Map? get _det => isBlock ? m.detached[blockKey] as Map? : null;
+
+  static const capsuleLong = 150.0, capsuleShort = 38.0;
+
+  Future<Rect> _screenOf(Offset p) async {
+    var screen = const Rect.fromLTWH(0, 0, 1920, 1040);
+    try {
+      final displays = await screenRetriever.getAllDisplays();
+      for (final d in displays) {
+        final r = (d.visiblePosition ?? Offset.zero) & (d.visibleSize ?? d.size);
+        if (d == displays.first) screen = r;
+        if (r.contains(p)) return r;
+      }
+    } catch (e) {
+      m.storage.logError('Не удалось узнать размер экрана: $e');
+    }
+    return screen;
+  }
+
+  /// Ближайший к точке край экрана.
+  static String nearestEdge(Rect screen, Offset p) {
+    final d = {'left': p.dx - screen.left, 'right': screen.right - p.dx, 'top': p.dy - screen.top, 'bottom': screen.bottom - p.dy};
+    return d.entries.reduce((a, b) => a.value <= b.value ? a : b).key;
+  }
+
+  /// Прямоугольник капсулы у края: по краю ставим так, чтобы центр совпал с точкой p.
+  static Rect capsuleRect(Rect screen, String edge, Offset p) {
+    final vertical = edge == 'left' || edge == 'right';
+    final w = vertical ? capsuleShort : capsuleLong, h = vertical ? capsuleLong : capsuleShort;
+    final x = switch (edge) {
+      'left' => screen.left,
+      'right' => screen.right - w,
+      _ => (p.dx - w / 2).clamp(screen.left, screen.right - w).toDouble(),
+    };
+    final y = switch (edge) {
+      'top' => screen.top,
+      'bottom' => screen.bottom - h,
+      _ => (p.dy - h / 2).clamp(screen.top, screen.bottom - h).toDouble(),
+    };
+    return Rect.fromLTWH(x, y, w, h);
+  }
+
+  /// Раскрытая капсула: полный размер блока, прижатый к тому же краю.
+  static Rect openRect(Rect screen, String edge, Rect cap, Size full) {
+    final w = math.min(full.width, screen.width), h = math.min(full.height, screen.height);
+    final x = switch (edge) {
+      'left' => screen.left,
+      'right' => screen.right - w,
+      _ => (cap.center.dx - w / 2).clamp(screen.left, screen.right - w).toDouble(),
+    };
+    final y = switch (edge) {
+      'top' => screen.top,
+      'bottom' => screen.bottom - h,
+      _ => (cap.center.dy - h / 2).clamp(screen.top, screen.bottom - h).toDouble(),
+    };
+    return Rect.fromLTWH(x, y, w, h);
+  }
+
+  Size get _fullSize {
+    final b = _storedBounds;
+    return b != null && b.length == 4 ? Size((b[2] as num).toDouble(), (b[3] as num).toDouble()) : const Size(320, 380);
+  }
+
+  Future<void> _placeCapsule({Offset? at}) async {
+    final cur = await windowManager.getBounds();
+    final c = _det?['cap'];
+    final p = at ?? (c is List && c.length == 2 ? Offset((c[0] as num).toDouble(), (c[1] as num).toDouble()) : cur.center);
+    final screen = await _screenOf(p);
+    _edge = nearestEdge(screen, p);
+    final r = capsuleRect(screen, _edge, p);
+    _snapping = true;
+    await windowManager.setBounds(r);
+    _snapping = false;
+    final d = _det;
+    if (d != null) {
+      d['cap'] = [r.center.dx.roundToDouble(), r.center.dy.roundToDouble()];
+      m.save();
+    }
+  }
+
+  /// Свернуть блок в капсулу у ближайшего края (или развернуть обратно).
+  Future<void> setCapsule(bool on) async {
+    final d = _det;
+    if (d == null) return;
+    if (on) {
+      await _saveBounds(); // полный размер запоминаем до сворачивания
+      d['capsule'] = true;
+      capsuleOpen.value = false;
+      capsule.value = true;
+      await windowManager.setResizable(false);
+      await _placeCapsule(at: (await windowManager.getBounds()).center);
+    } else {
+      d.remove('capsule');
+      capsule.value = false;
+      capsuleOpen.value = false;
+      await windowManager.setResizable(true);
+      final cap = await windowManager.getBounds();
+      final screen = await _screenOf(cap.center);
+      _snapping = true;
+      await windowManager.setBounds(openRect(screen, _edge, cap, _fullSize));
+      _snapping = false;
+      await _saveBounds();
+    }
+    m.save();
+  }
+
+  /// Мышь над капсулой — раскрыть; ушла — свернуть через мгновение (если не печатают и не открыто окно).
+  Future<void> hoverCapsule(bool inside) async {
+    if (!capsule.value) return;
+    _closeTimer?.cancel();
+    if (inside) {
+      if (capsuleOpen.value) return;
+      capsuleOpen.value = true;
+      final cap = await windowManager.getBounds();
+      final screen = await _screenOf(cap.center);
+      _snapping = true;
+      await windowManager.setBounds(openRect(screen, _edge, cap, _fullSize));
+      _snapping = false;
+    } else {
+      _closeTimer = Timer(const Duration(milliseconds: 700), () async {
+        final typing = FocusManager.instance.primaryFocus?.context?.widget is EditableText;
+        if (!capsule.value || !capsuleOpen.value || _room > 0 || typing) return;
+        capsuleOpen.value = false;
+        await _placeCapsule();
+      });
+    }
+  }
+
+  /// После перетаскивания свёрнутой капсулы — прилипнуть к ближайшему краю.
+  void _capsuleMoved() {
+    if (_snapping || !capsule.value || capsuleOpen.value) return;
+    _boundsTimer?.cancel();
+    _boundsTimer = Timer(const Duration(milliseconds: 350), () async {
+      await _placeCapsule(at: (await windowManager.getBounds()).center);
+    });
+  }
+
   Future<Rect> _roomRect(Rect b, double w, double h) async {
     var screen = Rect.fromLTWH(0, 0, 1920, 1040);
     try {

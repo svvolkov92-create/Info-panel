@@ -58,6 +58,12 @@ Future<void> runSmoke(String out, PanelModel m, DesktopWindow desk, BlockWindows
       final want = m.tasks.length;
       r['main_to_block_$round'] = await waitFor(() => log().contains('окно блока notes: перечитал: задач $want') ? true : null, seconds: 10);
       step('панель → блок: ${r['main_to_block_$round']}');
+      r['capsule_$round'] = await waitFor(() {
+        final l = log();
+        return l.contains('окно блока notes: капсула 38x150') || l.contains('окно блока notes: капсула 150x38') ? true : null;
+      }, seconds: 10);
+      r['capsule_back_$round'] = await waitFor(() => log().contains('окно блока notes: развёрнута 320x380') ? true : null, seconds: 10);
+      step('капсула: ${r['capsule_$round']}, обратно: ${r['capsule_back_$round']}');
       await Future<void>.delayed(const Duration(seconds: 2));
       m.attachBlock('notes');
       final code = await multi.exits['notes']?.timeout(const Duration(seconds: 10), onTimeout: () => -1);
