@@ -48,7 +48,7 @@ class Storage {
   String? setDataDir(String? path) => 'В браузере недоступно';
   Map<String, dynamic> readLocal() => {};
   void writeLocal(Map<String, dynamic> v) {}
-  List<Never> conflictCopies() => const [];
+  List<dynamic> conflictCopies() => const [];
   String? readText() => null;
   Stream<void> dataChanges() => const Stream.empty();
   bool windowExists(String title) => false;
