@@ -128,6 +128,22 @@ class _TasksBlockState extends State<TasksBlock> {
             Btn('Разгрузить…', () => sc.actions.openUnload(context), color: C.warn, size: 11),
           ]),
         ),
+      for (final mt in m.meetingsOn(d))
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 2),
+          child: Tooltip(
+            message: 'Встреча из календаря${m.icsUrls.length > 1 ? ' №${mt.cal + 1}' : ''} — правится в самом календаре',
+            child: Row(children: [
+              Icon(Icons.event_outlined, size: 13, color: C.rest),
+              const SizedBox(width: 6),
+              SizedBox(
+                width: 96,
+                child: Text(mt.start == null ? 'весь день' : '${mt.start}${mt.end != null ? '–${mt.end}' : ''}', style: T.tiny.copyWith(color: C.rest)),
+              ),
+              Expanded(child: Text(mt.title, style: T.small.copyWith(color: C.muted), maxLines: 1, overflow: TextOverflow.ellipsis)),
+            ]),
+          ),
+        ),
       if (items.isEmpty) _empty(context, m, d, all.isNotEmpty),
       for (final t in items)
         TaskRow(

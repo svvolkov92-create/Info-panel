@@ -24,7 +24,7 @@ class Storage {
   String get logPath => '';
   String get dataDir => '';
 
-  Future<String?> fetchText(String url) async => null;
+  Future<String?> fetchText(String url, {bool utf8Text = false}) async => null;
 
   void openExternal(String target) {}
 

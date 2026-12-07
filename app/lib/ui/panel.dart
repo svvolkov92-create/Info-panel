@@ -127,6 +127,7 @@ class Header extends StatelessWidget {
           constraints: const BoxConstraints(minWidth: 220),
           onSelected: (f) => f(),
           itemBuilder: (_) => [
+            PopupMenuItem(value: () => sc.actions.openPalette(context), child: const Text('Все команды (Ctrl+K)')),
             PopupMenuItem(value: () => sc.actions.openWeek(context), child: const Text('Неделя')),
             PopupMenuItem(value: () => sc.actions.openMatrix(context), child: const Text('Матрица Эйзенхауэра')),
             if (m.s['gtd'] != false) PopupMenuItem(value: () => sc.actions.openGtd(context, 'inbox'), child: const Text('GTD: входящие, проекты…')),

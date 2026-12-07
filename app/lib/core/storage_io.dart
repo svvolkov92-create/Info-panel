@@ -201,13 +201,14 @@ class Storage {
   String get dataDir => dir.path;
 
   /// Производственный календарь: строка из 365/366 цифр или null.
-  Future<String?> fetchText(String url) async {
+  Future<String?> fetchText(String url, {bool utf8Text = false}) async {
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 10);
     try {
       final req = await client.getUrl(Uri.parse(url));
       req.headers.set('User-Agent', 'DesktopPanel');
       final resp = await req.close().timeout(const Duration(seconds: 15));
       if (resp.statusCode != 200) return null;
+      if (utf8Text) return (await resp.transform(const Utf8Decoder(allowMalformed: true)).join()).trim();
       return (await resp.transform(const AsciiDecoder(allowInvalid: true)).join()).trim();
     } finally {
       client.close(force: true);

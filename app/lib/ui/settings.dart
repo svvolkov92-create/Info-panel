@@ -163,6 +163,9 @@ class SettingsDialog extends StatelessWidget {
                     check('Производственный календарь РФ (праздники, переносы)', 'prod_cal'),
                     check('Утренний разбор незакрытых задач', 'review'),
                     check('Обзор недели по пятницам после 15:00', 'weekly_review'),
+                    const SectionLabel('Календари по ссылке (встречи)'),
+                    const _IcsSection(),
+                    stepper('Напоминать о встрече за, мин (0 — нет)', 'ics_remind', 0, 120),
                     if (isDesktop) ...[
                       const SectionLabel('Система'),
                       InkWell(
@@ -312,5 +315,48 @@ class _ThemeChip extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// Подключённые календари: Google, Яндекс, Outlook — по секретной ссылке в формате ICS.
+class _IcsSection extends StatelessWidget {
+  const _IcsSection();
+
+  @override
+  Widget build(BuildContext context) {
+    final m = Scope.of(context).m;
+    final urls = m.icsUrls;
+    final cache = m.icsCache;
+    final errors = (cache['errors'] as Map?) ?? const {};
+    final count = ((cache['items'] as List?) ?? const []).length;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text('Ссылка «в формате iCal» из настроек календаря. Встречи только показываются в панели, '
+          'правятся в самом календаре. Обновляются раз в 30 минут.', style: T.tiny),
+      const SizedBox(height: 4),
+      for (var i = 0; i < urls.length; i++)
+        Row(children: [
+          Icon(errors.containsKey('$i') ? Icons.error_outline : Icons.event_outlined, size: 13,
+              color: errors.containsKey('$i') ? C.danger : C.rest),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Tooltip(
+              message: errors.containsKey('$i') ? 'Не загрузился: ${errors['$i']}' : urls[i],
+              child: Text(short(urls[i], 46), style: T.small, maxLines: 1, overflow: TextOverflow.ellipsis),
+            ),
+          ),
+          IconBtn(Icons.close, 'Отключить календарь', () => m.removeIcs(i), size: 13),
+        ]),
+      Field(hint: 'Вставьте ссылку и Enter', style: T.small, onSubmit: (v) {
+        if (v.trim().isNotEmpty) m.addIcs(v);
+      }),
+      if (urls.isNotEmpty)
+        Row(children: [
+          Expanded(
+            child: Text(m.icsLoading ? 'Загружаю…' : 'Встреч: $count${cache['at'] != null ? ', обновлено ${'${cache['at']}'.split(' ').last.substring(0, 5)}' : ''}',
+                style: T.tiny),
+          ),
+          Btn('Обновить', () => m.fetchIcs(force: true), size: 11, pad: 4),
+        ]),
+    ]);
   }
 }

@@ -57,7 +57,7 @@ class CalendarBlock extends StatelessWidget {
                 inMonth: addDays(start, w * 7 + i).month == first.month,
                 load: load[iso(addDays(start, w * 7 + i))] ?? 0,
                 deadline: deadlines.contains(iso(addDays(start, w * 7 + i))),
-                event: events.contains(iso(addDays(start, w * 7 + i))),
+                event: events.contains(iso(addDays(start, w * 7 + i))) || m.meetingsOn(addDays(start, w * 7 + i)).isNotEmpty,
               ),
             ),
         ]),
@@ -140,6 +140,8 @@ class _Day extends StatelessWidget {
         if (kind == 'short') TextSpan(text: '\nСокращённый рабочий день', style: TextStyle(color: C.warn)),
         if (kind == 'moved') TextSpan(text: '\nРабочий день (перенос выходного)', style: TextStyle(color: C.warn)),
         for (final e in evs) TextSpan(text: '\n★ ${e['title']}', style: TextStyle(color: C.accent)),
+        for (final mt in m.meetingsOn(d))
+          TextSpan(text: '\n◷ ${mt.start ?? 'весь день'} ${short(mt.title, 40)}', style: TextStyle(color: C.rest)),
         for (final t in items.take(8))
           TextSpan(
             text: '\n${t['done'] == true ? '✓' : '•'} ${short(taskLine(t), 44)}',

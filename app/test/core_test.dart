@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:desktop_panel/core/core.dart';
+import 'package:desktop_panel/core/ics.dart';
 import 'package:desktop_panel/core/model.dart';
 import 'package:desktop_panel/core/notes.dart';
 import 'package:desktop_panel/core/storage.dart';
@@ -477,6 +478,50 @@ void main() {
       m.setRepeatUntil('r', DateTime(2026, 11, 24));
       m.toggleTask(m.tasks.last['id'] as String); // 23+3 = 26-е позже конца
       expect(m.tasks.where((t) => (t as Map)['spawned_by'] != null), isEmpty);
+    });
+  });
+
+  group('календари ICS', () {
+    const ics = 'BEGIN:VCALENDAR\r\n'
+        'BEGIN:VEVENT\r\nUID:1\r\nSUMMARY:Планёрка\\, отдел\r\nDTSTART:20261123T093000\r\nDTEND:20261123T100000\r\n'
+        'RRULE:FREQ=WEEKLY;BYDAY=MO,WE;COUNT=5\r\nEXDATE:20261125T093000\r\n'
+        'BEGIN:VALARM\r\nSUMMARY:не это\r\nEND:VALARM\r\nEND:VEVENT\r\n'
+        'BEGIN:VEVENT\r\nUID:1\r\nRECURRENCE-ID:20261130T093000\r\nSUMMARY:Планёрка (перенос)\r\nDTSTART:20261201T110000\r\nEND:VEVENT\r\n'
+        'BEGIN:VEVENT\r\nUID:2\r\nSUMMARY:Отпуск в\r\n  Сочи\r\nDTSTART;VALUE=DATE:20261126\r\nDTEND;VALUE=DATE:20261128\r\nEND:VEVENT\r\n'
+        'BEGIN:VEVENT\r\nUID:3\r\nSUMMARY:Отменили\r\nSTATUS:CANCELLED\r\nDTSTART:20261124T120000\r\nEND:VEVENT\r\n'
+        'END:VCALENDAR\r\n';
+
+    test('разбор: повторы, исключения, перенос, весь день, отмена', () {
+      final list = parseIcs(ics, DateTime(2026, 11, 20), DateTime(2026, 12, 31));
+      expect([for (final x in list) '${x.date} ${x.start ?? '-'} ${x.title}'], [
+        '2026-11-23 09:30 Планёрка, отдел',
+        '2026-11-26 - Отпуск в Сочи',
+        '2026-11-27 - Отпуск в Сочи',
+        '2026-12-01 11:00 Планёрка (перенос)',
+        '2026-12-02 09:30 Планёрка, отдел',
+      ]); // 25.11 исключено, 30.11 перенесено, COUNT=5 считает и исключённые
+      expect(list.first.end, '10:00');
+    });
+
+    test('время в UTC переводится в местное', () {
+      final d = icsDate('20261123T013000Z')!;
+      expect(d, DateTime.utc(2026, 11, 23, 1, 30).toLocal());
+      expect(icsDate('20261123'), DateTime(2026, 11, 23));
+      expect(icsDate('мусор'), isNull);
+    });
+
+    test('встречи дня и отключение календаря', () {
+      final m = makeModel();
+      m.data['ics_cache'] = {
+        'items': [
+          Meeting('2026-11-23', 'Звонок', start: '15:00', cal: 0).toJson(),
+          Meeting('2026-11-23', 'Обед', start: '13:00', cal: 1).toJson(),
+        ],
+      };
+      m.s['ics'] = ['https://a', 'https://b'];
+      expect(m.meetingsOn(DateTime(2026, 11, 23)).map((x) => x.title), ['Звонок', 'Обед']);
+      m.removeIcs(0);
+      expect(m.meetingsOn(DateTime(2026, 11, 23)).map((x) => '${x.title}${x.cal}'), ['Обед0']);
     });
   });
 }

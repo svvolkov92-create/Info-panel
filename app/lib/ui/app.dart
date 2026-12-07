@@ -10,6 +10,7 @@ import 'desktop.dart';
 import 'gtd.dart';
 import 'blocks_proc.dart';
 import 'notes.dart';
+import 'palette.dart';
 import 'panel.dart';
 import 'scope.dart';
 import 'settings.dart';
@@ -192,6 +193,10 @@ class _HomeState extends State<Home> {
       widget.actions.openSearch(context);
       return KeyEventResult.handled;
     }
+    if (ctrl && k == LogicalKeyboardKey.keyK) {
+      widget.actions.openPalette(context);
+      return KeyEventResult.handled;
+    }
     if (typing) return KeyEventResult.ignored;
     if (ctrl && k == LogicalKeyboardKey.keyZ) {
       shift ? m.redo() : m.undo();
@@ -331,6 +336,9 @@ class AppActions implements PanelActions {
     }
     _show(context, const Size(760, 760), () => NotesWindow(initial: id));
   }
+
+  @override
+  void openPalette(BuildContext context) => _show(context, const Size(560, 520), () => const CommandPalette());
 
   @override
   void openSearch(BuildContext context) => _show(context, const Size(540, 620), () => const SearchWindow());

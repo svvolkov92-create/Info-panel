@@ -7,6 +7,7 @@ import 'package:desktop_panel/core/storage.dart';
 import 'package:desktop_panel/ui/app.dart';
 import 'package:desktop_panel/ui/theme.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Интерфейс на тестовых данных: открываем основные окна и проверяем, что ничего не падает.
@@ -248,9 +249,10 @@ void main() {
 
   testWidgets('заметки: блок в виджете и менеджер в окне', (tester) async {
     final m = model();
+    m.s['order'] = ['notes', ...(m.s['order'] as List).where((k) => k != 'notes')]; // блок заметок первым — без прокрутки
     await pump(tester, m, const Size(380, 1000));
     // закреплённая заметка видна в блоке, пункт отмечается щелчком
-    await tester.scrollUntilVisible(find.text('Забрать посылку'), 200, scrollable: find.byType(Scrollable).first);
+    expect(find.text('Забрать посылку'), findsOneWidget);
     await tester.tap(find.text('Забрать посылку'));
     await tester.pump();
     expect('${m.findNote('n1')!['text']}', contains('[x] Забрать посылку'));
@@ -299,6 +301,39 @@ void main() {
     await tester.tap(find.text('Панель'));
     await tester.pumpAndSettle();
     expect(find.text('Будущие задачи'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 10));
+    m.dispose();
+  });
+
+  testWidgets('палитра команд Ctrl+K: действие и задача', (tester) async {
+    final m = model();
+    await pump(tester, m, const Size(1280, 820));
+    Future<void> palette() async {
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pumpAndSettle();
+    }
+
+    await palette();
+    final field = find.byWidgetPredicate((w) => w is TextField && w.decoration?.hintText == 'Действие, задача или заметка…');
+    expect(field, findsOneWidget);
+    await tester.enterText(field, 'матр');
+    await tester.pump();
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(find.text('Матрица Эйзенхауэра'), findsWidgets);
+    await tester.tap(find.byIcon(Icons.close).last);
+    await tester.pumpAndSettle();
+
+    await palette();
+    await tester.enterText(field, 'юристам');
+    await tester.pump();
+    await tester.testTextInput.receiveAction(TextInputAction.done); // первая строка — задача «Договор юристам»
+    await tester.pumpAndSettle();
+    expect(find.text('Закрыть'), findsOneWidget); // открылась карточка задачи
+    await tester.tap(find.text('Закрыть'));
+    await tester.pumpAndSettle();
     await tester.pump(const Duration(seconds: 10));
     m.dispose();
   });

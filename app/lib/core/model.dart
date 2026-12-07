@@ -8,6 +8,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 
 import 'core.dart';
+import 'ics.dart';
 import 'notes.dart';
 import 'storage.dart';
 
@@ -23,6 +24,7 @@ Json defaultSettings() => {
       'order': List<String>.from(blockOrder), 'hidden_blocks': <String>[],
       'collapsed': {for (final k in blockOrder) k: false},
       'prod_cal': true, 'pomo_task': null,
+      'ics': <String>[], 'ics_remind': 10,
       'block_h': <String, dynamic>{},
       'sort': 'manual', 'filter': 'all', 'q1_limit': 5, 'day_hours': 8,
       'review': true, 'review_date': '', 'focus_mode': true, 'stats_by': 'task',
@@ -203,6 +205,7 @@ class PanelModel extends ChangeNotifier {
     }
     _committed = _undoState();
     if (!replica && !reload) fetchProdcal(today.year);
+    _meetings = null;
   }
 
   List sanitizeTasks(List raw) {
@@ -245,7 +248,117 @@ class PanelModel extends ChangeNotifier {
   void start() {
     _tick?.cancel();
     _tick = Timer.periodic(const Duration(milliseconds: 500), (_) => _onTick());
-    if (!replica) maybeMorningReview();
+    if (!replica) {
+      maybeMorningReview();
+      fetchIcs();
+    }
+  }
+
+  // ===================== календари по ссылке ICS =====================
+  List<String> get icsUrls => [for (final u in (s['ics'] as List?) ?? const []) '$u'];
+
+  Json get icsCache => data['ics_cache'] is Json ? data['ics_cache'] as Json : (data['ics_cache'] = <String, dynamic>{});
+
+  Map<String, List<Meeting>>? _meetings;
+  DateTime? _icsAt;
+  bool icsLoading = false;
+
+  /// Встречи дня из подключённых календарей.
+  List<Meeting> meetingsOn(DateTime d) {
+    _meetings ??= () {
+      final out = <String, List<Meeting>>{};
+      for (final x in (icsCache['items'] as List?) ?? const []) {
+        final mt = Meeting.fromJson(x);
+        if (mt != null && mt.cal < icsUrls.length) (out[mt.date] ??= []).add(mt);
+      }
+      return out;
+    }();
+    return _meetings![iso(d)] ?? const [];
+  }
+
+  /// Скачать календари заново (раз в 30 минут сама, или по кнопке). Только главное окно.
+  Future<void> fetchIcs({bool force = false}) async {
+    final urls = icsUrls;
+    if (replica || !network || icsLoading) return;
+    if (!force && _icsAt != null && _now().difference(_icsAt!) < const Duration(minutes: 30)) return;
+    _icsAt = _now();
+    if (urls.isEmpty) {
+      if (icsCache.isNotEmpty) {
+        data['ics_cache'] = <String, dynamic>{};
+        _meetings = null;
+        save();
+        notifyListeners();
+      }
+      return;
+    }
+    icsLoading = true;
+    notifyListeners();
+    final old = [for (final x in (icsCache['items'] as List?) ?? const []) Meeting.fromJson(x)].whereType<Meeting>().toList();
+    final items = <Meeting>[];
+    final errors = <String, String>{};
+    for (var i = 0; i < urls.length; i++) {
+      var url = urls[i].trim();
+      if (url.toLowerCase().startsWith('webcal://')) url = 'https://${url.substring(9)}';
+      try {
+        final text = await storage.fetchText(url, utf8Text: true);
+        if (text == null || !text.contains('BEGIN:VCALENDAR')) throw const FormatException('это не календарь ICS');
+        items.addAll(parseIcs(text, addDays(today, -14), addDays(today, 120), cal: i));
+      } catch (e) {
+        errors['$i'] = '$e';
+        items.addAll(old.where((x) => x.cal == i)); // не скачалось — оставляем прежние встречи
+        storage.logError('Календарь ${urls[i]} не загрузился: $e');
+      }
+    }
+    data['ics_cache'] = <String, dynamic>{
+      'at': nowStr(_now()),
+      'items': [for (final x in items) x.toJson()],
+      if (errors.isNotEmpty) 'errors': errors,
+    };
+    _meetings = null;
+    icsLoading = false;
+    save();
+    notifyListeners();
+  }
+
+  void addIcs(String url) {
+    final u = url.trim();
+    if (u.isEmpty || icsUrls.contains(u)) return;
+    s['ics'] = [...icsUrls, u];
+    save();
+    fetchIcs(force: true);
+  }
+
+  void removeIcs(int i) {
+    final list = icsUrls..removeAt(i);
+    s['ics'] = list;
+    // встречи остальных календарей сдвигаются по номерам
+    final items = [
+      for (final x in (icsCache['items'] as List?) ?? const [])
+        if (Meeting.fromJson(x) case final mt? when mt.cal != i)
+          (Meeting(mt.date, mt.title, start: mt.start, end: mt.end, cal: mt.cal > i ? mt.cal - 1 : mt.cal)).toJson(),
+    ];
+    icsCache['items'] = items;
+    _meetings = null;
+    save();
+    notifyListeners();
+  }
+
+  final _meetingReminded = <String>{};
+
+  void _checkMeetings(DateTime now) {
+    final before = ((s['ics_remind'] as num?) ?? 10).toInt();
+    if (before <= 0) return;
+    for (final mt in meetingsOn(today)) {
+      if (mt.start == null) continue;
+      final hm = mt.start!.split(':').map(int.parse).toList();
+      final at = DateTime(today.year, today.month, today.day, hm[0], hm[1]);
+      final key = '${mt.date} ${mt.start} ${mt.title}';
+      if (_meetingReminded.contains(key) || now.isBefore(at.subtract(Duration(minutes: before))) || now.isAfter(at)) continue;
+      _meetingReminded.add(key);
+      final mins = math.max(0, at.difference(now).inSeconds ~/ 60);
+      _notices.add(Notice(mins == 0 ? 'Встреча сейчас, ${mt.start}' : 'Встреча через ${plural(mins, 'минуту', 'минуты', 'минут')}, ${mt.start}',
+          mt.title, kind: 'remind'));
+    }
   }
 
   bool get hasPendingSave => _saveTimer != null;
@@ -297,7 +410,9 @@ class PanelModel extends ChangeNotifier {
       }
       if (!replica) {
         checkReminders(now);
+        _checkMeetings(now);
         maybeWeeklyReview(now);
+        if (now.minute % 30 == 0 && now.second == 0) fetchIcs();
       }
     } catch (e, st) {
       storage.logError('Ошибка таймера:\n$e\n$st');
