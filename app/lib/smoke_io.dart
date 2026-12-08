@@ -59,8 +59,10 @@ Future<void> runSmoke(String out, PanelModel m, DesktopWindow desk, BlockWindows
       r['main_to_block_$round'] = await waitFor(() => log().contains('окно блока notes: перечитал: задач $want') ? true : null, seconds: 10);
       step('панель → блок: ${r['main_to_block_$round']}');
       r['capsule_$round'] = await waitFor(() {
-        final l = log();
-        return l.contains('окно блока notes: капсула 38x150') || l.contains('окно блока notes: капсула 150x38') ? true : null;
+        final x = RegExp(r'окно блока notes: капсула (\d+)x(\d+)').allMatches(log()).lastOrNull;
+        if (x == null) return null;
+        final w = int.parse(x[1]!), h = int.parse(x[2]!);
+        return (w - 150).abs() <= 3 && (h - 38).abs() <= 3 ? true : '${w}x$h';
       }, seconds: 10);
       r['capsule_back_$round'] = await waitFor(() => log().contains('окно блока notes: развёрнута 320x380') ? true : null, seconds: 10);
       step('капсула: ${r['capsule_$round']}, обратно: ${r['capsule_back_$round']}');

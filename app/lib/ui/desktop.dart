@@ -393,8 +393,8 @@ class DesktopWindow with WindowListener {
 
   /// Прямоугольник капсулы у края: по краю ставим так, чтобы центр совпал с точкой p.
   static Rect capsuleRect(Rect screen, String edge, Offset p) {
-    final vertical = edge == 'left' || edge == 'right';
-    final w = vertical ? capsuleShort : capsuleLong, h = vertical ? capsuleLong : capsuleShort;
+    // всегда плашкой поперёк: Windows не даёт сделать окно уже ~136 px (самопроверка), вертикальная не выйдет
+    const w = capsuleLong, h = capsuleShort;
     final x = switch (edge) {
       'left' => screen.left,
       'right' => screen.right - w,
