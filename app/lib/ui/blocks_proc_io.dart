@@ -155,6 +155,8 @@ Future<bool> runBlockProcessIfAny(List<String> args, Widget Function(PanelModel 
   }
   final desk = DesktopWindow(m, blockKey: key);
   final sync = DataSync(m, onReload: () => step('перечитал: задач ${m.tasks.length}'));
+  // своя запись тоже могла слить чужие правки (окно писало одновременно с панелью)
+  m.onSaved = () => step('перечитал: задач ${m.tasks.length}');
   m.addListener(() {
     if (!m.isDetached(key)) leave(); // вернули — здесь или в панели
     if (gone()) {
