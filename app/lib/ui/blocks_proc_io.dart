@@ -31,6 +31,7 @@ class DataSync {
     if (text == null || text == m.storage.lastSynced) return; // своя же запись или уже прочитано
     if (m.hasPendingSave) {
       m.flushSave(); // есть несохранённое — запись сольёт обе версии
+      onReload?.call(); // чужие правки теперь и у нас
       return;
     }
     try {
