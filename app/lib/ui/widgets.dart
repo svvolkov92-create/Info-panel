@@ -127,6 +127,7 @@ class Field extends StatefulWidget {
 
 class _FieldState extends State<Field> {
   late final TextEditingController ctl = widget.controller ?? TextEditingController();
+  late final FocusNode node = widget.focusNode ?? FocusNode();
   List<String> hints = const [];
   int hintAt = 0;
   String? dismissed; // слово, для которого подсказки закрыли по Esc
@@ -135,12 +136,37 @@ class _FieldState extends State<Field> {
   void initState() {
     super.initState();
     ctl.addListener(_updateHints);
+    // клавиши подсказок ловим на самом поле — раньше, чем их заберёт обход фокуса (Tab)
+    if (widget.focusNode == null) node.onKeyEvent = (_, e) => _hintKey(e) ? KeyEventResult.handled : KeyEventResult.ignored;
+  }
+
+  bool _hintKey(KeyEvent e) {
+    if (hints.isEmpty || e is KeyUpEvent) return false;
+    final k = e.logicalKey;
+    final mods = HardwareKeyboard.instance.isControlPressed || HardwareKeyboard.instance.isAltPressed || HardwareKeyboard.instance.isShiftPressed;
+    if (mods) return false;
+    if (k == LogicalKeyboardKey.tab || k == LogicalKeyboardKey.enter || k == LogicalKeyboardKey.numpadEnter) {
+      _accept();
+    } else if (k == LogicalKeyboardKey.arrowDown) {
+      setState(() => hintAt = (hintAt + 1) % hints.length);
+    } else if (k == LogicalKeyboardKey.arrowUp) {
+      setState(() => hintAt = (hintAt - 1) % hints.length);
+    } else if (k == LogicalKeyboardKey.escape) {
+      setState(() {
+        dismissed = _word()?.$2;
+        hints = const [];
+      });
+    } else {
+      return false;
+    }
+    return true;
   }
 
   @override
   void dispose() {
     ctl.removeListener(_updateHints);
     if (widget.controller == null) ctl.dispose();
+    if (widget.focusNode == null) node.dispose();
     super.dispose();
   }
 
@@ -203,21 +229,12 @@ class _FieldState extends State<Field> {
       bindings: {
         const SingleActivator(LogicalKeyboardKey.keyV, control: true): _paste,
         const SingleActivator(LogicalKeyboardKey.insert, shift: true): _paste,
-        if (open) ...{
-          const SingleActivator(LogicalKeyboardKey.tab): _accept,
-          const SingleActivator(LogicalKeyboardKey.enter): _accept,
-          const SingleActivator(LogicalKeyboardKey.arrowDown): () => setState(() => hintAt = (hintAt + 1) % hints.length),
-          const SingleActivator(LogicalKeyboardKey.arrowUp): () => setState(() => hintAt = (hintAt - 1) % hints.length),
-          const SingleActivator(LogicalKeyboardKey.escape): () => setState(() {
-                dismissed = _word()?.$2;
-                hints = const [];
-              }),
-        } else if (widget.onEscape != null)
+        if (!open && widget.onEscape != null)
           const SingleActivator(LogicalKeyboardKey.escape): widget.onEscape!,
       },
       child: TextField(
         controller: ctl,
-        focusNode: widget.focusNode,
+        focusNode: node,
         autofocus: widget.autofocus,
         style: widget.style ?? T.norm,
         onChanged: widget.onChanged,

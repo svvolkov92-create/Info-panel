@@ -439,4 +439,23 @@ void main() {
     await tester.pump(const Duration(seconds: 10));
     m.dispose();
   });
+
+  testWidgets('день по часам: шкала, накладки, ближайшее под часами', (tester) async {
+    final m = model();
+    m.addTask('11:00 планёрка ~30м');
+    await pump(tester, m, const Size(1280, 820));
+    expect(find.text('в 10:00 — Квартальный отчёт'), findsOneWidget);
+    await tester.tap(find.text('◷ по часам'));
+    await tester.pumpAndSettle();
+    expect(m.s['tasks_view'], 'hours');
+    expect(find.text('Без времени — перетащите на час:'), findsOneWidget);
+    expect(find.text('10:00 Квартальный отчёт'), findsOneWidget);
+    expect(find.byTooltip('11:00 планёрка\nНакладка по времени'), findsOneWidget);
+    await tester.tap(find.text('☰ списком'));
+    await tester.pumpAndSettle();
+    expect(m.s['tasks_view'], 'list');
+    expect(tester.takeException(), isNull);
+    await tester.pump(const Duration(seconds: 10));
+    m.dispose();
+  });
 }

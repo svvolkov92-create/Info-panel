@@ -273,6 +273,27 @@ class PanelModel extends ChangeNotifier {
   bool icsLoading = false;
 
   /// Встречи дня из подключённых календарей.
+  /// Ближайшее сегодня: задача со временем или встреча, которая ещё не началась.
+  (DateTime, String)? nextUp(DateTime now) {
+    final day = dayOnly(now);
+    (DateTime, String)? best;
+    void offer(String? hm, String title) {
+      final mt = hm == null ? null : RegExp(r'^(\d{1,2}):(\d{2})').firstMatch(hm);
+      if (mt == null) return;
+      final at = day.add(Duration(hours: int.parse(mt[1]!), minutes: int.parse(mt[2]!)));
+      if (at.isBefore(now)) return;
+      if (best == null || at.isBefore(best!.$1)) best = (at, title);
+    }
+
+    for (final t in tasksFor(day)) {
+      if (t['done'] != true) offer(t['time'] as String?, t['text'] as String);
+    }
+    for (final mt in meetingsOn(day)) {
+      offer(mt.start, mt.title);
+    }
+    return best;
+  }
+
   List<Meeting> meetingsOn(DateTime d) {
     _meetings ??= () {
       final out = <String, List<Meeting>>{};
@@ -807,6 +828,17 @@ class PanelModel extends ChangeNotifier {
     if (key == 'priority') addLog(t, 'приоритет: ${priorities.firstWhere((p) => p.$1 == value).$2.toLowerCase()}');
     if (key == 'eis') addLog(t, value == null ? 'квадрант снят' : 'квадрант: ${eis[value]!.$1.toLowerCase()}');
     afterTasksChanged();
+  }
+
+  /// Перетащили на шкалу дня: задача переезжает на этот день и получает время — одним шагом отмены.
+  void placeAt(String id, DateTime d, String hm) {
+    final t = findTask(id);
+    if (t == null) return;
+    batch(() {
+      if (t['date'] != iso(d)) moveTaskDate(id, d);
+      setTime(id, hm);
+    });
+    flash('${t['text']} — в $hm');
   }
 
   void setTime(String id, String? value) {

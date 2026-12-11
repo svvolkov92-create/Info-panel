@@ -6,6 +6,7 @@ import '../core/model.dart';
 import 'scope.dart';
 import 'task_menu.dart';
 import 'theme.dart';
+import 'timeline.dart';
 import 'widgets.dart';
 
 /// Заголовок блока «Задачи»: название дня, дата, загрузка, счётчик.
@@ -85,6 +86,7 @@ class _TasksBlockState extends State<TasksBlock> {
     final undone = all.where((t) => t['done'] != true);
     final q1 = undone.where((t) => t['eis'] == 'q1').length;
     final q1Limit = (m.s['q1_limit'] as num? ?? 5).toInt();
+    final hours = m.s['tasks_view'] == 'hours';
     final over = <String>[
       if (q1 > q1Limit) '«Сделать сейчас»: $q1 при лимите $q1Limit',
       if (est > limit) 'запланировано ${fmtEst(est)} из ${fmtEst(limit)}',
@@ -139,6 +141,7 @@ class _TasksBlockState extends State<TasksBlock> {
             Btn('Разгрузить…', () => sc.actions.openUnload(context), color: C.warn, size: 11),
           ]),
         ),
+      if (!hours)
       for (final mt in m.meetingsOn(d))
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 2),
@@ -155,7 +158,9 @@ class _TasksBlockState extends State<TasksBlock> {
             ]),
           ),
         ),
-      if (items.isEmpty) _empty(context, m, d, all.isNotEmpty),
+      if (hours) const DayTimeline(),
+      if (!hours && items.isEmpty) _empty(context, m, d, all.isNotEmpty),
+      if (!hours)
       for (final t in items)
         TaskRow(
           key: ValueKey(t['id']),
@@ -170,7 +175,7 @@ class _TasksBlockState extends State<TasksBlock> {
             setState(() => subFocus = t['id'] as String);
           },
         ),
-      if (items.isNotEmpty) _dropEnd(m),
+      if (!hours && items.isNotEmpty) _dropEnd(m),
       ..._carried(context, m, d),
       ValueListenableBuilder(
         valueListenable: m.undoBar,
@@ -223,6 +228,10 @@ class _TasksBlockState extends State<TasksBlock> {
             for (final g in m.allTags()) CheckedPopupMenuItem(value: '#$g', checked: f == '#$g', child: Text(tagLabel('$g'))),
           ],
           child: Text('$filterLabel', style: T.tiny.copyWith(color: f == 'all' ? C.muted : C.warn)),
+        ),
+        InkWell(
+          onTap: () => m.setSetting('tasks_view', m.s['tasks_view'] == 'hours' ? 'list' : 'hours'),
+          child: Text(m.s['tasks_view'] == 'hours' ? '☰ списком' : '◷ по часам', style: T.tiny.copyWith(color: C.muted)),
         ),
       ]),
     );

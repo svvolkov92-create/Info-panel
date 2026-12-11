@@ -639,4 +639,35 @@ void main() {
       expect(m.suggestTags('#'), isEmpty);
     });
   });
+
+  group('день по часам', () {
+    test('nextUp: ближайшая задача со временем, прошедшие и сделанные не в счёт', () {
+      final m = makeModel(now: today.add(const Duration(hours: 10, minutes: 5)), demo: {
+        'tasks': [
+          {'id': 'a', 'text': 'Утро', 'date': iso(today), 'time': '09:00'},
+          {'id': 'b', 'text': 'Обед', 'date': iso(today), 'time': '13:00'},
+          {'id': 'c', 'text': 'Созвон', 'date': iso(today), 'time': '10:30'},
+          {'id': 'd', 'text': 'Сделано', 'date': iso(today), 'time': '10:15', 'done': true},
+        ],
+      });
+      final n = m.nextUp(m.clockNow())!;
+      expect(n.$2, 'Созвон');
+      expect(n.$1, today.add(const Duration(hours: 10, minutes: 30)));
+    });
+
+    test('placeAt: перенос на день и время одним шагом отмены', () {
+      final m = makeModel(demo: {
+        'tasks': [
+          {'id': 'a', 'text': 'A', 'list': 'next'},
+        ],
+      });
+      m.placeAt('a', addDays(today, 1), '14:30');
+      expect(m.findTask('a')!['date'], iso(addDays(today, 1)));
+      expect(m.findTask('a')!['time'], '14:30');
+      expect(m.findTask('a')!['list'], isNull);
+      m.undo();
+      expect(m.findTask('a')!['time'], isNull);
+      expect(m.findTask('a')!['list'], 'next');
+    });
+  });
 }

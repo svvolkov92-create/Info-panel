@@ -113,6 +113,16 @@ class Header extends StatelessWidget {
             style: TextStyle(fontSize: compact ? 32 : 42, fontWeight: FontWeight.w300, height: 1, color: C.fg)),
         SizedBox(height: compact ? 3 : 6),
         Text('${weekdays[wd(now)]}, ${dayLong(now)} ${now.year}', style: T.small.copyWith(color: C.muted)),
+        if (m.nextUp(now) case (final at, final title))
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Text(
+              '${nextUpWhen(at, now)} — $title',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: T.small.copyWith(color: at.difference(now).inMinutes < 15 ? C.warn : C.accent),
+            ),
+          ),
       ]),
     );
     final head = Padding(
@@ -236,6 +246,14 @@ class WhatsNewCard extends StatelessWidget {
   }
 }
 
+/// «через 25 мин» в пределах часа, дальше — «в 14:00».
+String nextUpWhen(DateTime at, DateTime now) {
+  final mins = (at.difference(now).inSeconds / 60).ceil();
+  if (mins <= 0) return 'сейчас';
+  if (mins < 60) return 'через $mins мин';
+  return 'в ${two(at.hour)}:${two(at.minute)}';
+}
+
 /// Значок входящих в шапке: число неразобранных. В окне с колонкой GTD открывает раздел, в виджете — окно GTD.
 class _InboxButton extends StatelessWidget {
   const _InboxButton({this.desk});
@@ -324,12 +342,33 @@ class _Capsule extends StatelessWidget {
       'pomo' => m.pomoRunning ? '${(m.pomoLeft / 60).ceil()}′' : '',
       _ => '',
     };
+    // у задач и календаря вместо названия — что ближе всего: встреча или задача со временем, иначе первая несделанная
+    String label = blockNames[key] ?? key;
+    String? tip;
+    if (key == 'tasks' || key == 'calendar') {
+      final now = m.clockNow();
+      final next = m.nextUp(now);
+      final first = m.tasksFor(m.today).where((t) => t['done'] != true).firstOrNull;
+      if (next != null) {
+        label = '${two(next.$1.hour)}:${two(next.$1.minute)} ${next.$2}';
+        tip = '${nextUpWhen(next.$1, now)} — ${next.$2}';
+      } else if (key == 'tasks' && first != null) {
+        label = first['text'] as String;
+        tip = label;
+      }
+    }
     return LayoutBuilder(builder: (context, c) {
       final vertical = c.maxHeight > c.maxWidth;
       final parts = [
         Icon(icons[key] ?? Icons.widgets_outlined, size: 16, color: C.accent),
         if (count.isNotEmpty) Text(count, style: T.small.copyWith(fontWeight: FontWeight.w600)),
-        if (!vertical) Flexible(child: Text(blockNames[key] ?? key, style: T.tiny, maxLines: 1, overflow: TextOverflow.ellipsis)),
+        if (!vertical)
+          Flexible(
+            child: Tooltip(
+              message: tip ?? '',
+              child: Text(label, style: T.tiny.copyWith(color: tip != null ? C.fg : null), maxLines: 1, overflow: TextOverflow.ellipsis),
+            ),
+          ),
       ];
       return Listener(
         onPointerDown: (_) => desk.startDrag(),

@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../core/core.dart';
+import '../core/ics.dart';
 import '../core/model.dart';
 import 'scope.dart';
 import 'task_menu.dart';
@@ -465,6 +466,7 @@ class WeekStrip extends StatelessWidget {
                     ]),
                   ),
                   const SizedBox(height: 2),
+                  for (final mt in m.meetingsOn(d).take(compact ? 2 : 20)) _WeekMeeting(mt: mt, compact: compact),
                   for (final t in sorted.take(limitItems)) _WeekItem(t: t, compact: compact),
                   if (sorted.length > limitItems) Center(child: Text('+${sorted.length - limitItems}', style: T.tiny)),
                 ]),
@@ -472,6 +474,36 @@ class WeekStrip extends StatelessWidget {
             );
           })),
       ]),
+    );
+  }
+}
+
+/// Встреча из календаря в дне недели: время и название, без перетаскивания — правится в самом календаре.
+class _WeekMeeting extends StatelessWidget {
+  const _WeekMeeting({required this.mt, required this.compact});
+  final Meeting mt;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final when = mt.start == null ? 'весь день' : '${mt.start}${mt.end != null && !compact ? '–${mt.end}' : ''}';
+    return Tooltip(
+      message: '$when  ${mt.title}\nВстреча из календаря',
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 2),
+        padding: EdgeInsets.symmetric(horizontal: compact ? 2 : 5, vertical: compact ? 1 : 3),
+        decoration: BoxDecoration(
+          border: Border.all(color: C.rest.withValues(alpha: 0.6)),
+          borderRadius: BorderRadius.circular(3),
+        ),
+        child: Text(
+          compact ? '${mt.start ?? ''} ${mt.title}'.trim() : '$when  ${mt.title}',
+          maxLines: compact ? 1 : 2,
+          overflow: compact ? TextOverflow.clip : TextOverflow.ellipsis,
+          softWrap: !compact,
+          style: TextStyle(fontSize: compact ? 9.5 : 12, color: C.rest),
+        ),
+      ),
     );
   }
 }
