@@ -5,7 +5,6 @@ import 'dart:io';
 import 'package:flutter/widgets.dart';
 import 'package:window_manager/window_manager.dart' show windowManager;
 
-import '../core/core.dart';
 import '../core/model.dart';
 import '../core/notes.dart';
 import '../core/storage.dart';

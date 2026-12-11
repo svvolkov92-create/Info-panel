@@ -82,7 +82,7 @@ class SystemIntegration with TrayListener {
         if (n == 0) {
           await trayManager.setIcon('assets/tray.ico');
         } else {
-          final file = File('${m.storage.home.path}${Platform.pathSeparator}tray_badge_$n.ico');
+          final file = File('${File(m.storage.logPath).parent.path}${Platform.pathSeparator}tray_badge_$n.ico');
           if (!file.existsSync()) file.writeAsBytesSync(icoFromPng(await _badgePng(n), 32));
           await trayManager.setIcon(file.path);
         }
