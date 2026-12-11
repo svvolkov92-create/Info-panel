@@ -1,0 +1,156 @@
+Changed 43 dependencies!
+5 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+- ffi 2.2.0
+- local_notifier 0.1.6 [flutter uuid]
+- tray_manager 0.5.3 [flutter menu_base path shortid]
+- window_manager 0.5.2 [flutter path screen_retriever]
+Analyzing 2 items...                                            
+
+   info • The import of 'dart:ui' is unnecessary because all of the used elements are also provided by the import of 'package:flutter/foundation.dart'. Try removing the import directive • lib/main.dart:1:8 • unnecessary_import
+   info • 'package:flutter/material.dart' is deprecated and shouldn't be used. Use package:material_ui/material_ui.dart instead. This feature was deprecated after v3.47.0-0.0.pre. Try replacing the use of the deprecated member with the replacement • lib/main.dart:4:1 • deprecated_member_use
+   info • 'package:flutter/material.dart' is deprecated and shouldn't be used. Use package:material_ui/material_ui.dart instead. This feature was deprecated after v3.47.0-0.0.pre. Try replacing the use of the deprecated member with the replacement • lib/ui/app.dart:3:1 • deprecated_member_use
+   info • 'package:flutter/material.dart' is deprecated and shouldn't be used. Use package:material_ui/material_ui.dart instead. This feature was deprecated after v3.47.0-0.0.pre. Try replacing the use of the deprecated member with the replacement • lib/ui/backdrop_io.dart:3:1 • deprecated_member_use
+   info • 'package:flutter/material.dart' is deprecated and shouldn't be used. Use package:material_ui/material_ui.dart instead. This feature was deprecated after v3.47.0-0.0.pre. Try replacing the use of the deprecated member with the replacement • lib/ui/backdrop_stub.dart:1:1 • deprecated_member_use
+   info • 'package:flutter/material.dart' is deprecated and shouldn't be used. Use package:material_ui/material_ui.dart instead. This feature was deprecated after v3.47.0-0.0.pre. Try replacing the use of the deprecated member with the replacement • lib/ui/blocks.dart:4:1 • deprecated_member_use
+   info • 'package:flutter/material.dart' is deprecated and shouldn't be used. Use package:material_ui/material_ui.dart instead. This feature was deprecated after v3.47.0-0.0.pre. Try replacing the use of the deprecated member with the replacement • lib/ui/desktop.dart:5:1 • deprecated_member_use
+   info • 'package:flutter/material.dart' is deprecated and shouldn't be used. Use package:material_ui/material_ui.dart instead. This feature was deprecated after v3.47.0-0.0.pre. Try replacing the use of the deprecated member with the replacement • lib/ui/gtd.dart:1:1 • deprecated_member_use
+   info • 'package:flutter/material.dart' is deprecated and shouldn't be used. Use package:material_ui/material_ui.dart instead. This feature was deprecated after v3.47.0-0.0.pre. Try replacing the use of the deprecated member with the replacement • lib/ui/notes.dart:5:1 • deprecated_member_use
+   info • 'package:flutter/material.dart' is deprecated and shouldn't be used. Use package:material_ui/material_ui.dart instead. This feature was deprecated after v3.47.0-0.0.pre. Try replacing the use of the deprecated member with the replacement • lib/ui/palette.dart:1:1 • deprecated_member_use
+   info • 'package:flutter/material.dart' is deprecated and shouldn't be used. Use package:material_ui/material_ui.dart instead. This feature was deprecated after v3.47.0-0.0.pre. Try replacing the use of the deprecated member with the replacement • lib/ui/panel.dart:4:1 • deprecated_member_use
+   info • 'package:flutter/material.dart' is deprecated and shouldn't be used. Use package:material_ui/material_ui.dart instead. This feature was deprecated after v3.47.0-0.0.pre. Try replacing the use of the deprecated member with the replacement • lib/ui/scope.dart:1:1 • deprecated_member_use
+   info • 'package:flutter/material.dart' is deprecated and shouldn't be used. Use package:material_ui/material_ui.dart instead. This feature was deprecated after v3.47.0-0.0.pre. Try replacing the use of the deprecated member with the replacement • lib/ui/settings.dart:1:1 • deprecated_member_use
+   info • 'package:flutter/material.dart' is deprecated and shouldn't be used. Use package:material_ui/material_ui.dart instead. This feature was deprecated after v3.47.0-0.0.pre. Try replacing the use of the deprecated member with the replacement • lib/ui/task_card.dart:3:1 • deprecated_member_use
+   info • 'package:flutter/material.dart' is deprecated and shouldn't be used. Use package:material_ui/material_ui.dart instead. This feature was deprecated after v3.47.0-0.0.pre. Try replacing the use of the deprecated member with the replacement • lib/ui/task_menu.dart:1:1 • deprecated_member_use
+   info • 'package:flutter/material.dart' is deprecated and shouldn't be used. Use package:material_ui/material_ui.dart instead. This feature was deprecated after v3.47.0-0.0.pre. Try replacing the use of the deprecated member with the replacement • lib/ui/tasks_block.dart:1:1 • deprecated_member_use
+   info • 'package:flutter/material.dart' is deprecated and shouldn't be used. Use package:material_ui/material_ui.dart instead. This feature was deprecated after v3.47.0-0.0.pre. Try replacing the use of the deprecated member with the replacement • lib/ui/theme.dart:1:1 • deprecated_member_use
+   info • 'package:flutter/material.dart' is deprecated and shouldn't be used. Use package:material_ui/material_ui.dart instead. This feature was deprecated after v3.47.0-0.0.pre. Try replacing the use of the deprecated member with the replacement • lib/ui/timeline.dart:3:1 • deprecated_member_use
+   info • 'package:flutter/material.dart' is deprecated and shouldn't be used. Use package:material_ui/material_ui.dart instead. This feature was deprecated after v3.47.0-0.0.pre. Try replacing the use of the deprecated member with the replacement • lib/ui/widgets.dart:2:1 • deprecated_member_use
+   info • 'package:flutter/material.dart' is deprecated and shouldn't be used. Use package:material_ui/material_ui.dart instead. This feature was deprecated after v3.47.0-0.0.pre. Try replacing the use of the deprecated member with the replacement • lib/ui/windows.dart:3:1 • deprecated_member_use
+   info • 'package:flutter/material.dart' is deprecated and shouldn't be used. Use package:material_ui/material_ui.dart instead. This feature was deprecated after v3.47.0-0.0.pre. Try replacing the use of the deprecated member with the replacement • test/bench_test.dart:9:1 • deprecated_member_use
+   info • 'package:flutter/material.dart' is deprecated and shouldn't be used. Use package:material_ui/material_ui.dart instead. This feature was deprecated after v3.47.0-0.0.pre. Try replacing the use of the deprecated member with the replacement • test/ui_test.dart:10:1 • deprecated_member_use
+
+22 issues found. (ran in 5.7s)
+
+::group::✅ Passing tests
+✅ /home/runner/work/Info-panel/Info-panel/app/test/bench_test.dart: модель: 500 задач
+BENCH [500] загрузка и перенос                       69.16 ms
+BENCH [500] список дня (×1)                           0.05 ms
+BENCH [500] будущие задачи (×1)                       0.10 ms
+BENCH [500] отметить выполненной (×1)                 6.30 ms
+BENCH [500] отмена (×1)                               9.54 ms
+BENCH [500] поиск                                     3.88 ms
+BENCH [500] запись файла                             19.35 ms
+BENCH [500] размер data.json, КБ                    370.96 ms
+BENCH [500] память истории отмены, МБ (20 шагов)      0.19 ms
+✅ /home/runner/work/Info-panel/Info-panel/app/test/core_test.dart: даты parseDate
+✅ /home/runner/work/Info-panel/Info-panel/app/test/core_test.dart: даты dateTitle и futureDateText
+✅ /home/runner/work/Info-panel/Info-panel/app/test/core_test.dart: даты daysBetween через переход времени
+✅ /home/runner/work/Info-panel/Info-panel/app/test/core_test.dart: разбор ввода время, метки, оценка
+✅ /home/runner/work/Info-panel/Info-panel/app/test/core_test.dart: разбор ввода дата в начале, квадрант, приоритет, дедлайн
+✅ /home/runner/work/Info-panel/Info-panel/app/test/core_test.dart: разбор ввода точка: дата или время
+✅ /home/runner/work/Info-panel/Info-panel/app/test/core_test.dart: разбор ввода «во вторник» и «в среду»
+✅ /home/runner/work/Info-panel/Info-panel/app/test/core_test.dart: разбор ввода оценка без единицы
+✅ /home/runner/work/Info-panel/Info-panel/app/test/core_test.dart: разбор ввода вставка списком
+✅ /home/runner/work/Info-panel/Info-panel/app/test/core_test.dart: разбор ввода будущая задача с датой в конце
+✅ /home/runner/work/Info-panel/Info-panel/app/test/core_test.dart: повторы правила
+✅ /home/runner/work/Info-panel/Info-panel/app/test/core_test.dart: повторы тексты правил
+✅ /home/runner/work/Info-panel/Info-panel/app/test/core_test.dart: выходные в субботу держим пятницу
+✅ /home/runner/work/Info-panel/Info-panel/app/test/core_test.dart: склонения и форматы plural и fmtEst
+✅ /home/runner/work/Info-panel/Info-panel/app/test/core_test.dart: склонения и форматы цвет метки как в Python (crc32)
+✅ /home/runner/work/Info-panel/Info-panel/app/test/core_test.dart: модель добавление, выполнение, отмена
+✅ /home/runner/work/Info-panel/Info-panel/app/test/core_test.dart: модель перенос незакрытых на сегодня с пометкой
+✅ /home/runner/work/Info-panel/Info-panel/app/test/core_test.dart: модель в субботу задачи пятницы не переносятся, но видны сегодня
+✅ /home/runner/work/Info-panel/Info-panel/app/test/core_test.dart: модель повторяющаяся задача создаётся раз в день
+✅ /home/runner/work/Info-panel/Info-panel/app/test/core_test.dart: модель авто-срочность при близком дедлайне
+✅ /home/runner/work/Info-panel/Info-panel/app/test/core_test.dart: модель правка одной строкой
+✅ /home/runner/work/Info-panel/Info-panel/app/test/core_test.dart: модель сохранение и чтение файла
+✅ /home/runner/work/Info-panel/Info-panel/app/test/core_test.dart: модель цели недели и прогресс
+✅ /home/runner/work/Info-panel/Info-panel/app/test/core_test.dart: модель шаблон дня
+✅ /home/runner/work/Info-panel/Info-panel/app/test/core_test.dart: модель напоминание за 10 минут
+✅ /home/runner/work/Info-panel/Info-panel/app/test/core_test.dart: модель испорченные события и задачи не ломают загрузку
+✅ /home/runner/work/Info-panel/Info-panel/app/test/core_test.dart: модель поиск по заметке и метке
+✅ /home/runner/work/Info-panel/Info-panel/app/test/core_test.dart: GTD @контекст разбирается в метку
+✅ /home/runner/work/Info-panel/Info-panel/app/test/core_test.dart: GTD входящие живут без даты и не переносятся
+✅ /home/runner/work/Info-panel/Info-panel/app/test/core_test.dart: GTD списки, делегирование и возврат в календарь
+✅ /home/runner/work/Info-panel/Info-panel/app/test/core_test.dart: GTD проекты и следующий шаг
+✅ /home/runner/work/Info-panel/Info-panel/app/test/core_test.dart: архив раз в месяц старые выполненные уходят в archive.json
+✅ /home/runner/work/Info-panel/Info-panel/app/test/core_test.dart: заметки старая заметка переезжает в список
+✅ /home/runner/work/Info-panel/Info-panel/app/test/core_test.dart: заметки метки, поиск, порядок, корзина
+✅ /home/runner/work/Info-panel/Info-panel/app/test/core_test.dart: заметки чек-лист, задачи из пунктов, ссылки
+✅ /home/runner/work/Info-panel/Info-panel/app/test/core_test.dart: повторы через N дней после выполнения
+✅ /home/runner/work/Info-panel/Info-panel/app/test/core_test.dart: повторы конец серии
+✅ /home/runner/work/Info-panel/Info-panel/app/test/core_test.dart: календари ICS разбор: повторы, исключения, перенос, весь день, отмена
+✅ /home/runner/work/Info-panel/Info-panel/app/test/core_test.dart: календари ICS время в UTC переводится в местное
+✅ /home/runner/work/Info-panel/Info-panel/app/test/core_test.dart: календари ICS встречи дня и отключение календаря
+✅ /home/runner/work/Info-panel/Info-panel/app/test/core_test.dart: слияние данных правки разных задач с двух сторон сохраняются обе
+✅ /home/runner/work/Info-panel/Info-panel/app/test/core_test.dart: слияние данных одна задача: разные поля сливаются, одинаковое поле — побеждает наше
+✅ /home/runner/work/Info-panel/Info-panel/app/test/core_test.dart: слияние данных удалили здесь, а там не трогали — не возвращается; там поменяли — остаётся
+✅ /home/runner/work/Info-panel/Info-panel/app/test/core_test.dart: слияние данных конфликтная копия без общего предка — объединение
+✅ /home/runner/work/Info-panel/Info-panel/app/test/core_test.dart: слияние данных две копии программы пишут один файл — изменения не теряются
+✅ /home/runner/work/Info-panel/Info-panel/app/test/core_test.dart: слияние данных конфликтные копии облака сливаются и убираются
+✅ /home/runner/work/Info-panel/Info-panel/app/test/core_test.dart: выбор нескольких и подсказки batch: несколько правок — один шаг отмены
+✅ /home/runner/work/Info-panel/Info-panel/app/test/core_test.dart: выбор нескольких и подсказки selectRange и clearMulti
+✅ /home/runner/work/Info-panel/Info-panel/app/test/core_test.dart: выбор нескольких и подсказки suggestTags: частые первыми, контексты со своим знаком
+✅ /home/runner/work/Info-panel/Info-panel/app/test/core_test.dart: день по часам nextUp: ближайшая задача со временем, прошедшие и сделанные не в счёт
+✅ /home/runner/work/Info-panel/Info-panel/app/test/core_test.dart: день по часам placeAt: перенос на день и время одним шагом отмены
+✅ /home/runner/work/Info-panel/Info-panel/app/test/core_test.dart: значок и сохранение icoFromPng: заголовок ICO и PNG внутри
+✅ /home/runner/work/Info-panel/Info-panel/app/test/core_test.dart: значок и сохранение saveState: запись через миг, потом сохранено
+✅ /home/runner/work/Info-panel/Info-panel/app/test/core_test.dart: значок и сохранение стикер: ключ окна заметки
+✅ /home/runner/work/Info-panel/Info-panel/app/test/bench_test.dart: модель: 3000 задач
+BENCH [3000] загрузка и перенос                     177.38 ms
+BENCH [3000] список дня (×1)                          0.13 ms
+BENCH [3000] будущие задачи (×1)                      0.17 ms
+BENCH [3000] отметить выполненной (×1)               24.62 ms
+BENCH [3000] отмена (×1)                             46.66 ms
+BENCH [3000] поиск                                   13.47 ms
+BENCH [3000] запись файла                            37.83 ms
+BENCH [3000] размер data.json, КБ                  1862.97 ms
+BENCH [3000] память истории отмены, МБ (20 шагов)      1.04 ms
+✅ /home/runner/work/Info-panel/Info-panel/app/test/ui_test.dart: панель 380px: блоки, карточка, окна
+✅ /home/runner/work/Info-panel/Info-panel/app/test/bench_test.dart: интерфейс: 500 задач
+BENCH [500] первый показ панели                     936.19 ms
+BENCH [500] отметка + перерисовка (×1)              149.06 ms
+BENCH [500] выбор дня + перерисовка (×1)            177.40 ms
+BENCH [500] перерисовка, только блок calendar        38.30 ms
+BENCH [500] перерисовка, только блок goals           22.83 ms
+BENCH [500] перерисовка, только блок tasks           29.64 ms
+BENCH [500] перерисовка, только блок future          53.03 ms
+BENCH [500] перерисовка, только блок week            30.75 ms
+BENCH [500] перерисовка, только блок pomo            21.61 ms
+BENCH [500] перерисовка, только блок notes           28.43 ms
+BENCH [500] перерисовка, только блок stats           18.49 ms
+BENCH [500] перерисовка, только блок events          22.53 ms
+BENCH [500] перерисовка, только блок none            20.79 ms
+BENCH [500] тик часов (×1)                            5.52 ms
+✅ /home/runner/work/Info-panel/Info-panel/app/test/ui_test.dart: панель 1280px: блоки, карточка, окна
+✅ /home/runner/work/Info-panel/Info-panel/app/test/ui_test.dart: GTD в окне: входящие, разбор, проекты, обзор
+✅ /home/runner/work/Info-panel/Info-panel/app/test/ui_test.dart: GTD в узкой панели: окно входящих из шапки
+✅ /home/runner/work/Info-panel/Info-panel/app/test/ui_test.dart: прошлый день: «всё сделано» только если ничего не перенеслось
+✅ /home/runner/work/Info-panel/Info-panel/app/test/ui_test.dart: тема «Уголёк» включается из настроек без перезапуска
+✅ /home/runner/work/Info-panel/Info-panel/app/test/ui_test.dart: акрил/слюда: полупрозрачны только фон окна и блоков
+✅ /home/runner/work/Info-panel/Info-panel/app/test/ui_test.dart: заметки: блок в виджете и менеджер в окне
+✅ /home/runner/work/Info-panel/Info-panel/app/test/ui_test.dart: заметки в окне: метки, новая заметка, корзина
+✅ /home/runner/work/Info-panel/Info-panel/app/test/ui_test.dart: палитра команд Ctrl+K: действие и задача
+✅ /home/runner/work/Info-panel/Info-panel/app/test/ui_test.dart: самая узкая панель (240px): ничего не вылезает за край
+✅ /home/runner/work/Info-panel/Info-panel/app/test/ui_test.dart: строка задачи: метки-фильтр, выбор нескольких, подсказка меток, клавиши
+✅ /home/runner/work/Info-panel/Info-panel/app/test/ui_test.dart: настройки: вкладки и поиск; «что нового» один раз
+✅ /home/runner/work/Info-panel/Info-panel/app/test/ui_test.dart: день по часам: шкала, накладки, ближайшее под часами
+✅ /home/runner/work/Info-panel/Info-panel/app/test/bench_test.dart: интерфейс: 3000 задач
+BENCH [3000] первый показ панели                    668.26 ms
+BENCH [3000] отметка + перерисовка (×1)             240.84 ms
+BENCH [3000] выбор дня + перерисовка (×1)           183.53 ms
+BENCH [3000] перерисовка, только блок calendar       50.90 ms
+BENCH [3000] перерисовка, только блок goals          36.33 ms
+BENCH [3000] перерисовка, только блок tasks          80.89 ms
+BENCH [3000] перерисовка, только блок future         68.14 ms
+BENCH [3000] перерисовка, только блок week           45.46 ms
+BENCH [3000] перерисовка, только блок pomo           45.58 ms
+BENCH [3000] перерисовка, только блок notes          50.45 ms
+BENCH [3000] перерисовка, только блок stats          36.15 ms
+BENCH [3000] перерисовка, только блок events         50.41 ms
+BENCH [3000] перерисовка, только блок none           30.35 ms
+BENCH [3000] тик часов (×1)                           1.86 ms
+::endgroup::
+
+🎉 72 tests passed.
