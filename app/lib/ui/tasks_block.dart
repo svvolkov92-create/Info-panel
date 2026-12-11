@@ -35,17 +35,22 @@ class TasksHeader extends StatelessWidget {
       Flexible(child: Text(title, style: T.title, overflow: TextOverflow.ellipsis)),
       if (c.maxWidth > 420) ...[const SizedBox(width: 6), Text(dateText, style: T.tiny)],
       const Spacer(),
-      if (est > 0) ...[
+      // на узкой панели нагрузку дня не пишем — её видно по полосе под заголовком
+      if (est > 0 && c.maxWidth > 300) ...[
         Text('${fmtEst(est)} из $hours ч', style: T.tiny.copyWith(color: est > limit ? C.danger : C.muted)),
         const SizedBox(width: 8),
       ],
-      ValueListenableBuilder(
-        valueListenable: m.status,
-        builder: (_, st, __) {
-          if (st != null) return Text(st.$1, style: T.tiny.copyWith(color: levelColor(st.$2)));
-          if (total > 0 && done == total) return Text('всё сделано ✓ $done', style: T.tiny.copyWith(color: C.ok));
-          return Text(total == 0 ? '' : 'сделано $done из $total', style: T.tiny);
-        },
+      Flexible(
+        child: ValueListenableBuilder(
+          valueListenable: m.status,
+          builder: (_, st, __) {
+            if (st != null) return Text(st.$1, style: T.tiny.copyWith(color: levelColor(st.$2)), overflow: TextOverflow.ellipsis);
+            if (total > 0 && done == total) {
+              return Text('всё сделано ✓ $done', style: T.tiny.copyWith(color: C.ok), overflow: TextOverflow.ellipsis);
+            }
+            return Text(total == 0 ? '' : 'сделано $done из $total', style: T.tiny, overflow: TextOverflow.ellipsis);
+          },
+        ),
       ),
     ]));
   }
@@ -191,7 +196,7 @@ class _TasksBlockState extends State<TasksBlock> {
     }
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 2),
-      child: Row(children: [
+      child: Wrap(spacing: 10, runSpacing: 2, children: [
         PopupMenuButton<String>(
           tooltip: 'Сортировка',
           onSelected: (v) => m.setSetting('sort', v),
@@ -200,7 +205,6 @@ class _TasksBlockState extends State<TasksBlock> {
           ],
           child: Text('↕ ${sorts[m.s['sort']] ?? ''}', style: T.tiny.copyWith(color: m.s['sort'] == 'manual' ? C.muted : C.accent)),
         ),
-        const SizedBox(width: 10),
         PopupMenuButton<String>(
           tooltip: 'Фильтр',
           onSelected: (v) => m.setSetting('filter', v),
