@@ -113,6 +113,7 @@ class _TasksBlockState extends State<TasksBlock> {
           if (moved != null) setState(() {});
         },
         onPasteLines: m.addTasks,
+        suggest: m.suggestTags,
         suffix: IconBtn(Icons.help_outline, 'Шпаргалка быстрого ввода', () => setState(() => cheat = !cheat),
             color: cheat ? C.accent : C.muted, size: 15),
       ),
@@ -123,6 +124,8 @@ class _TasksBlockState extends State<TasksBlock> {
         cheat = false;
       })),
       _controls(m),
+      _tagChips(m),
+      _multiBar(context, m),
       if (over.isNotEmpty)
         Container(
           margin: const EdgeInsets.only(bottom: 4),
@@ -218,6 +221,82 @@ class _TasksBlockState extends State<TasksBlock> {
           ],
           child: Text('$filterLabel', style: T.tiny.copyWith(color: f == 'all' ? C.muted : C.warn)),
         ),
+      ]),
+    );
+  }
+
+  /// Метки дня плашками: щелчок — показать только их, ещё щелчок — снять фильтр.
+  Widget _tagChips(PanelModel m) {
+    if (m.s['tag_chips'] == false) return const SizedBox.shrink();
+    final f = '${m.s['filter']}';
+    final count = <String, int>{};
+    for (final t in m.tasksFor(m.selected)) {
+      for (final g in (t['tags'] as List?) ?? const []) {
+        count['$g'] = (count['$g'] ?? 0) + 1;
+      }
+    }
+    if (f.startsWith('#')) count.putIfAbsent(f.substring(1), () => 0);
+    if (count.isEmpty) return const SizedBox.shrink();
+    final tags = count.keys.toList()..sort((a, b) => count[b]!.compareTo(count[a]!));
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 3),
+      child: Wrap(spacing: 4, runSpacing: 3, children: [
+        for (final g in tags.take(10))
+          InkWell(
+            borderRadius: BorderRadius.circular(9),
+            onTap: () => m.setSetting('filter', f == '#$g' ? 'all' : '#$g'),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
+              decoration: BoxDecoration(
+                color: f == '#$g' ? tagColor(g).withValues(alpha: 0.25) : null,
+                border: Border.all(color: tagColor(g).withValues(alpha: f == '#$g' ? 0.9 : 0.4)),
+                borderRadius: BorderRadius.circular(9),
+              ),
+              child: Text('${tagLabel(g)} ${count[g]}', style: T.tiny.copyWith(color: tagColor(g))),
+            ),
+          ),
+      ]),
+    );
+  }
+
+  /// Выбрано несколько задач (Ctrl/Shift+щелчок) — действия сразу над всеми.
+  Widget _multiBar(BuildContext context, PanelModel m) {
+    final ids = [for (final id in m.multi) if (m.findTask(id) != null) id];
+    if (ids.isEmpty) return const SizedBox.shrink();
+    void all(void Function(String id) fn, [String? undo]) {
+      m.batch(() => ids.forEach(fn));
+      if (undo != null) m.showUndo(undo);
+    }
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(color: C.selected, borderRadius: BorderRadius.circular(6)),
+      child: Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 8, children: [
+        Text('Выбрано: ${ids.length}', style: T.small.copyWith(fontWeight: FontWeight.w600)),
+        Btn('Завтра', () => all((id) => m.moveTaskDate(id, addDays(m.today, 1)), 'Перенесено на завтра: ${ids.length}'), size: 12),
+        Btn('Дата…', () => inputDialog(context, 'Перенести ${plural(ids.length, 'задачу', 'задачи', 'задач')}',
+                'На какую дату? Например: 20.11, +3, пт, завтра.', [('Дата', '')], (v) {
+              final d = parseDate(v[0], m.today);
+              if (d == null) return 'Не понял дату. Примеры: 20.11, +3, пт, завтра';
+              if (d.isBefore(m.today)) return 'Эта дата уже прошла';
+              all((id) => m.moveTaskDate(id, d), 'Перенесено задач: ${ids.length}');
+              return null;
+            }, okText: 'Перенести'), size: 12),
+        Btn('Метка…', () => inputDialog(context, 'Метка для выбранных', 'Например: #работа или @телефон', [('Метка', '#')], (v) {
+              final tags = parseExtras('x ${v[0]}', m.today).$2.tags;
+              if (tags.isEmpty) return 'Начните с # или @';
+              all((id) => m.addTags(id, tags));
+              return null;
+            }, okText: 'Добавить'), size: 12),
+        Btn('Сделано', () => all((id) {
+              if (m.findTask(id)!['done'] != true) m.toggleTask(id);
+            }, 'Выполнено задач: ${ids.length}'), size: 12, color: C.ok),
+        Btn('Удалить', () {
+          all(m.deleteTask, 'Удалено задач: ${ids.length}');
+          m.clearMulti();
+        }, size: 12, color: C.danger),
+        IconBtn(Icons.close, 'Снять выбор (Esc)', m.clearMulti, size: 14),
       ]),
     );
   }
@@ -452,12 +531,13 @@ class _TaskRowState extends State<TaskRow> {
     final gap = (m.s['task_gap'] as num? ?? 1).toDouble();
     final font = (m.s['task_font'] as num? ?? 10).toDouble() + 3;
     final prio = prioColor[t['priority']];
+    final picked = widget.selected || m.multi.contains(id);
 
     final meta = <(String, Color, VoidCallback?)>[];
     if (eis.containsKey(t['eis'])) meta.add((eis[t['eis']]!.$1, done ? C.muted : eisColor[t['eis']]!, () => sc.actions.openCard(context, id)));
     final badge = deadlineBadge(t, m.today);
     if (badge != null && !done) meta.add((badge.$1, levelColor(badge.$2), () => sc.actions.askDeadline(context, id)));
-    if (t['est'] is num) meta.add((fmtEst((t['est'] as num).round()), C.muted, () => sc.actions.askEst(context, id)));
+    if (t['est'] is num) meta.add((fmtEst((t['est'] as num).round()), C.muted, () => _estMenu(id)));
     for (final g in (t['tags'] as List?) ?? const []) {
       meta.add((tagLabel('$g'), tagColor('$g'), () => m.setSetting('filter', '#$g')));
     }
@@ -509,7 +589,9 @@ class _TaskRowState extends State<TaskRow> {
       ]);
     }
 
-    final row = MouseRegion(
+    final row = Listener(
+      onPointerDown: (e) => _tapAt = e.position,
+      child: MouseRegion(
       onEnter: (_) => setState(() => hover = true),
       onExit: (_) => setState(() => hover = false),
       child: Stack(children: [
@@ -517,7 +599,9 @@ class _TaskRowState extends State<TaskRow> {
         margin: EdgeInsets.symmetric(vertical: gap),
         padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 2),
         decoration: BoxDecoration(
-            color: widget.selected ? C.selected : (hover ? C.hover : null), borderRadius: BorderRadius.circular(5)),
+            color: picked ? C.selected : (hover ? C.hover : null),
+            borderRadius: BorderRadius.circular(5),
+            border: m.multi.contains(id) ? Border.all(color: C.accent.withValues(alpha: 0.6)) : null),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           SizedBox(
             width: 16,
@@ -536,9 +620,12 @@ class _TaskRowState extends State<TaskRow> {
           if (t['time'] != null)
             SizedBox(
               width: font * 3.3,
-              child: Text(t['time'] as String, style: TextStyle(fontSize: font, color: done ? C.faint : C.muted, height: 1.25)),
+              child: InkWell(
+                onTap: () => _timeMenu(id),
+                child: Text(t['time'] as String, style: TextStyle(fontSize: font, color: done ? C.faint : C.muted, height: 1.25)),
+              ),
             ),
-          Expanded(child: InkWell(onTap: widget.editing ? null : () => sc.actions.openCard(context, id), child: titleArea)),
+          Expanded(child: InkWell(onTap: widget.editing ? null : () => _titleTap(m, id), child: titleArea)),
           // точка приоритета — всегда на своём месте, чтобы строка не меняла ширину
           SizedBox(
             width: 12,
@@ -557,16 +644,26 @@ class _TaskRowState extends State<TaskRow> {
            right: 2,
            top: gap + 1,
            child: Container(
-             decoration: BoxDecoration(color: widget.selected ? C.selected : C.hover, borderRadius: BorderRadius.circular(5)),
+             decoration: BoxDecoration(color: picked ? C.selected : C.hover, borderRadius: BorderRadius.circular(5)),
              child: Row(mainAxisSize: MainAxisSize.min, children: [
                if (!done) IconBtn(Icons.play_arrow_rounded, 'Помидор', () => m.linkPomo(id), color: C.ok, size: 15),
                if (!done) IconBtn(Icons.redo_rounded, 'На следующий день', () => m.moveTaskDate(id, m.nextDayFor(id)), color: C.accent, size: 15),
+               if (!done) IconBtn(Icons.event_outlined, 'Перенести…', () => _moveMenu(id), color: C.accent, size: 15),
                IconBtn(Icons.close_rounded, 'Удалить', () => m.deleteTask(id), color: C.danger, size: 15),
              ]),
            ),
          ),
+       if (widget.selected && !widget.editing)
+         Positioned(
+           right: 2,
+           bottom: gap,
+           child: ValueListenableBuilder<bool>(
+             valueListenable: m.altHint,
+             builder: (_, on, __) => on ? const _KeyHints() : const SizedBox.shrink(),
+           ),
+         ),
       ]),
-    );
+    ));
 
     // предпросмотр заметки и подзадач при наведении — без открытия карточки
     final noteText = '${t['note'] ?? ''}'.trim();
@@ -616,6 +713,96 @@ class _TaskRowState extends State<TaskRow> {
     );
   }
 
+  /// Ctrl+щелчок — добавить к выбору, Shift+щелчок — диапазон; обычный щелчок — карточка.
+  void _titleTap(PanelModel m, String id) {
+    final keys = HardwareKeyboard.instance;
+    if (keys.isControlPressed) {
+      m.toggleMulti(id);
+      m.setKbSel(id);
+      return;
+    }
+    if (keys.isShiftPressed) {
+      final order = [for (final t in m.viewTasks(m.selected)) t['id'] as String];
+      final from = m.kbSel ?? (m.multi.isNotEmpty ? m.multi.last : id);
+      m.selectRange(order, from, id);
+      m.setKbSel(id);
+      return;
+    }
+    m.clearMulti();
+    Scope.of(context).actions.openCard(context, id);
+  }
+
+  /// Меню у курсора: быстрые значения без диалога.
+  Future<T?> _quick<T>(List<(String, T)> items) {
+    final box = context.findRenderObject() as RenderBox?;
+    final overlay = Overlay.of(context).context.findRenderObject() as RenderBox?;
+    final at = _tapAt ?? (box == null ? Offset.zero : box.localToGlobal(box.size.topRight(Offset.zero)));
+    final size = overlay?.size ?? Size.zero;
+    return showMenu<T>(
+      context: context,
+      color: C.card,
+      position: RelativeRect.fromLTRB(at.dx, at.dy, size.width - at.dx, size.height - at.dy),
+      items: [
+        for (final (label, v) in items) PopupMenuItem<T>(value: v, height: 30, child: Text(label, style: T.small)),
+      ],
+    );
+  }
+
+  Offset? _tapAt;
+
+  Future<void> _timeMenu(String id) async {
+    final m = Scope.of(context).m;
+    final now = m.clockNow();
+    final soon = '${two((now.hour + 1).clamp(0, 23))}:00';
+    final v = await _quick<String>([
+      for (final s in {soon, '09:00', '12:00', '15:00', '18:00'}) (s, s),
+      ('Другое время…', '?'),
+      ('Убрать время', ''),
+    ]);
+    if (v == null || !mounted) return;
+    if (v == '?') {
+      Scope.of(context).actions.askTime(context, id);
+    } else {
+      m.setTime(id, v.isEmpty ? null : v);
+    }
+  }
+
+  Future<void> _estMenu(String id) async {
+    final m = Scope.of(context).m;
+    final v = await _quick<int>([
+      for (final e in const [15, 30, 45, 60, 90, 120, 180]) (fmtEst(e), e),
+      ('Другое…', -1),
+      ('Убрать оценку', 0),
+    ]);
+    if (v == null || !mounted) return;
+    if (v < 0) {
+      Scope.of(context).actions.askEst(context, id);
+    } else {
+      m.setEst(id, v == 0 ? null : v);
+    }
+  }
+
+  Future<void> _moveMenu(String id) async {
+    final m = Scope.of(context).m;
+    final today = m.today;
+    final monday = addDays(today, 7 - wd(today));
+    final other = DateTime(0);
+    final v = await _quick<DateTime>([
+      ('Сегодня', today),
+      ('Завтра', addDays(today, 1)),
+      ('Послезавтра, ${dayLong(addDays(today, 2))}', addDays(today, 2)),
+      ('Понедельник, ${dayLong(monday)}', monday),
+      ('Через неделю', addDays(today, 7)),
+      ('Дата…', other),
+    ]);
+    if (v == null || !mounted) return;
+    if (v == other) {
+      Scope.of(context).actions.askDate(context, id);
+    } else {
+      m.moveTaskDate(id, v);
+    }
+  }
+
   Widget _subs(PanelModel m, String id, List<Json> subs, double font) {
     return Padding(
       padding: const EdgeInsets.only(left: 36, bottom: 4),
@@ -663,4 +850,38 @@ class DragChip extends StatelessWidget {
           child: Text(short(text, 40), style: T.norm),
         ),
       );
+}
+
+/// Подсказка однобуквенных команд у выбранной задачи (пока зажат Alt).
+class _KeyHints extends StatelessWidget {
+  const _KeyHints();
+
+  @override
+  Widget build(BuildContext context) {
+    Widget key(String k, String label) => Padding(
+          padding: const EdgeInsets.only(left: 6),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              decoration: BoxDecoration(border: Border.all(color: C.faint), borderRadius: BorderRadius.circular(3)),
+              child: Text(k, style: T.tiny.copyWith(color: C.fg, fontWeight: FontWeight.w600)),
+            ),
+            const SizedBox(width: 3),
+            Text(label, style: T.tiny),
+          ]),
+        );
+    return IgnorePointer(
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+        decoration: BoxDecoration(color: C.card, borderRadius: BorderRadius.circular(4), border: Border.all(color: C.faint)),
+        child: Wrap(children: [
+          key('З', 'завтра'),
+          key('Д', 'дата'),
+          key('О', 'оценка'),
+          key('1–3', 'приоритет'),
+          key('Пробел', 'готово'),
+        ]),
+      ),
+    );
+  }
 }

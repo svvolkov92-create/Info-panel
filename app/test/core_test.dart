@@ -595,4 +595,48 @@ void main() {
       expect(File('${dir.path}/data-WORK-PC.json.merged').existsSync(), isTrue);
     });
   });
+
+  group('выбор нескольких и подсказки', () {
+    test('batch: несколько правок — один шаг отмены', () {
+      final m = makeModel(demo: {
+        'tasks': [
+          {'id': 'a', 'text': 'A', 'date': iso(today), 'done': false},
+          {'id': 'b', 'text': 'B', 'date': iso(today), 'done': false},
+        ],
+      });
+      m.batch(() {
+        m.moveTaskDate('a', addDays(today, 1));
+        m.moveTaskDate('b', addDays(today, 1));
+      });
+      expect(m.findTask('a')!['date'], iso(addDays(today, 1)));
+      m.undo();
+      expect(m.findTask('a')!['date'], iso(today));
+      expect(m.findTask('b')!['date'], iso(today));
+    });
+
+    test('selectRange и clearMulti', () {
+      final m = makeModel();
+      m.selectRange(['a', 'b', 'c', 'd'], 'c', 'a');
+      expect(m.multi, {'a', 'b', 'c'});
+      m.toggleMulti('b');
+      expect(m.multi, {'a', 'c'});
+      m.clearMulti();
+      expect(m.multi, isEmpty);
+    });
+
+    test('suggestTags: частые первыми, контексты со своим знаком', () {
+      final m = makeModel(demo: {
+        'tasks': [
+          {'id': 'a', 'text': 'A', 'date': iso(today), 'tags': ['работа', '@телефон']},
+          {'id': 'b', 'text': 'B', 'date': iso(today), 'tags': ['работа', 'рассылка']},
+          {'id': 'c', 'text': 'C', 'date': iso(today), 'tags': ['рассылка', 'работа']},
+        ],
+      });
+      expect(m.suggestTags('#р'), ['#работа', '#рассылка']);
+      expect(m.suggestTags('#раб'), ['#работа']);
+      expect(m.suggestTags('#работа'), isEmpty); // уже дописано
+      expect(m.suggestTags('@те'), ['@телефон']);
+      expect(m.suggestTags('#'), isEmpty);
+    });
+  });
 }

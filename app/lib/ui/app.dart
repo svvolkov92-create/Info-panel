@@ -182,8 +182,13 @@ class _HomeState extends State<Home> {
   }
 
   KeyEventResult _onKey(FocusNode node, KeyEvent e) {
-    if (e is! KeyDownEvent) return KeyEventResult.ignored;
     final m = Scope.of(context).m;
+    // пока зажат Alt — у выбранной задачи подписаны однобуквенные команды
+    if (e.logicalKey == LogicalKeyboardKey.altLeft || e.logicalKey == LogicalKeyboardKey.altRight) {
+      m.altHint.value = e is! KeyUpEvent;
+      return KeyEventResult.ignored;
+    }
+    if (e is! KeyDownEvent) return KeyEventResult.ignored;
     final ctx = FocusManager.instance.primaryFocus?.context;
     final typing = ctx != null && (ctx.widget is EditableText || ctx.findAncestorWidgetOfExactType<EditableText>() != null);
     final ctrl = HardwareKeyboard.instance.isControlPressed;
@@ -208,6 +213,11 @@ class _HomeState extends State<Home> {
     }
     final ids = [for (final t in m.viewTasks(m.selected)) t['id'] as String];
     final sel = m.kbSel != null && ids.contains(m.kbSel) ? m.kbSel : null;
+    final picked = [for (final id in m.multi) if (m.findTask(id) != null) id];
+    if (picked.isNotEmpty && !ctrl) {
+      final r = _onMultiKey(m, e.physicalKey, k, picked);
+      if (r != null) return r;
+    }
     String? neighbor() {
       if (sel == null || ids.length < 2) return null;
       final i = ids.indexOf(sel);
@@ -230,6 +240,7 @@ class _HomeState extends State<Home> {
         return KeyEventResult.handled;
       }
       final i = sel == null ? (step > 0 ? 0 : ids.length - 1) : (ids.indexOf(sel) + step).clamp(0, ids.length - 1);
+      if (shift && sel != null) m.selectRange(ids, sel, ids[i]);
       m.setKbSel(ids[i]);
       return KeyEventResult.handled;
     }
@@ -255,11 +266,82 @@ class _HomeState extends State<Home> {
       m.setEditing(sel);
       return KeyEventResult.handled;
     }
+    // однобуквенные команды — по физической клавише, чтобы работали в любой раскладке (З/P, Д/L, О/J)
+    final p = e.physicalKey;
+    if (!ctrl && p == PhysicalKeyboardKey.keyP) {
+      final nxt = neighbor();
+      m.moveTaskDate(sel, m.nextDayFor(sel));
+      if (m.findTask(sel) != null && !m.viewTasks(m.selected).any((t) => t['id'] == sel)) m.setKbSel(nxt);
+      return KeyEventResult.handled;
+    }
+    if (!ctrl && p == PhysicalKeyboardKey.keyL) {
+      widget.actions.askDate(context, sel);
+      return KeyEventResult.handled;
+    }
+    if (!ctrl && p == PhysicalKeyboardKey.keyJ) {
+      widget.actions.askEst(context, sel);
+      return KeyEventResult.handled;
+    }
+    final prio = _prioKey(p);
+    if (!ctrl && prio != null) {
+      final t = m.findTask(sel)!;
+      m.setField(sel, 'priority', t['priority'] == prio ? null : prio);
+      return KeyEventResult.handled;
+    }
     if (k == LogicalKeyboardKey.escape) {
       m.setKbSel(null);
       return KeyEventResult.handled;
     }
     return KeyEventResult.ignored;
+  }
+
+  static String? _prioKey(PhysicalKeyboardKey p) => switch (p) {
+        PhysicalKeyboardKey.digit1 || PhysicalKeyboardKey.numpad1 => 'high',
+        PhysicalKeyboardKey.digit2 || PhysicalKeyboardKey.numpad2 => 'medium',
+        PhysicalKeyboardKey.digit3 || PhysicalKeyboardKey.numpad3 => 'low',
+        _ => null,
+      };
+
+  /// Клавиши, когда выбрано несколько задач: действие сразу над всеми, одним шагом отмены.
+  KeyEventResult? _onMultiKey(PanelModel m, PhysicalKeyboardKey p, LogicalKeyboardKey k, List<String> picked) {
+    if (k == LogicalKeyboardKey.escape) {
+      m.clearMulti();
+      return KeyEventResult.handled;
+    }
+    if (k == LogicalKeyboardKey.space) {
+      final allDone = picked.every((id) => m.findTask(id)!['done'] == true);
+      m.batch(() {
+        for (final id in picked) {
+          if ((m.findTask(id)!['done'] == true) == allDone) m.toggleTask(id);
+        }
+      });
+      return KeyEventResult.handled;
+    }
+    if (k == LogicalKeyboardKey.delete) {
+      m.batch(() => picked.forEach(m.deleteTask));
+      m.clearMulti();
+      m.showUndo('Удалено задач: ${picked.length}');
+      return KeyEventResult.handled;
+    }
+    if (p == PhysicalKeyboardKey.keyP) {
+      m.batch(() {
+        for (final id in picked) {
+          m.moveTaskDate(id, m.nextDayFor(id));
+        }
+      });
+      m.showUndo('Перенесено задач: ${picked.length}');
+      return KeyEventResult.handled;
+    }
+    final prio = _prioKey(p);
+    if (prio != null) {
+      m.batch(() {
+        for (final id in picked) {
+          m.setField(id, 'priority', prio);
+        }
+      });
+      return KeyEventResult.handled;
+    }
+    return null;
   }
 
   @override

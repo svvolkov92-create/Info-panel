@@ -99,6 +99,7 @@ class Field extends StatefulWidget {
     this.style,
     this.clearOnSubmit = true,
     this.onEscape,
+    this.suggest,
   });
 
   final String hint;
@@ -116,17 +117,66 @@ class Field extends StatefulWidget {
   final bool clearOnSubmit;
   final VoidCallback? onEscape;
 
+  /// Подсказки для слова под курсором, начинающегося с # или @ (метки и контексты).
+  final List<String> Function(String word)? suggest;
+
   @override
   State<Field> createState() => _FieldState();
 }
 
 class _FieldState extends State<Field> {
   late final TextEditingController ctl = widget.controller ?? TextEditingController();
+  List<String> hints = const [];
+  int hintAt = 0;
+  String? dismissed; // слово, для которого подсказки закрыли по Esc
+
+  @override
+  void initState() {
+    super.initState();
+    ctl.addListener(_updateHints);
+  }
 
   @override
   void dispose() {
+    ctl.removeListener(_updateHints);
     if (widget.controller == null) ctl.dispose();
     super.dispose();
+  }
+
+  static final _wordRe = RegExp(r'(^|\s)([#@][^\s#@]*)$');
+
+  /// Слово с # или @ прямо перед курсором: (начало, слово).
+  (int, String)? _word() {
+    final v = ctl.value;
+    if (!v.selection.isValid || !v.selection.isCollapsed) return null;
+    final before = v.text.substring(0, v.selection.baseOffset.clamp(0, v.text.length));
+    final mt = _wordRe.firstMatch(before);
+    if (mt == null) return null;
+    return (before.length - mt[2]!.length, mt[2]!);
+  }
+
+  void _updateHints() {
+    if (widget.suggest == null) return;
+    final w = _word();
+    final next = w == null || w.$2 == dismissed ? const <String>[] : widget.suggest!(w.$2);
+    if (listEquals(next, hints)) return;
+    setState(() {
+      hints = next;
+      hintAt = 0;
+    });
+  }
+
+  void _accept([int? i]) {
+    final w = _word();
+    if (w == null || hints.isEmpty) return;
+    final pick = hints[i ?? hintAt];
+    final v = ctl.value;
+    final end = v.selection.baseOffset;
+    final rest = v.text.substring(end);
+    final ins = rest.startsWith(' ') ? pick : '$pick ';
+    final nt = v.text.replaceRange(w.$1, end, ins);
+    ctl.value = TextEditingValue(text: nt, selection: TextSelection.collapsed(offset: w.$1 + ins.length));
+    widget.onChanged?.call(nt);
   }
 
   Future<void> _paste() async {
@@ -147,11 +197,22 @@ class _FieldState extends State<Field> {
 
   @override
   Widget build(BuildContext context) {
-    return CallbackShortcuts(
+    final open = hints.isNotEmpty;
+    final field = CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.keyV, control: true): _paste,
         const SingleActivator(LogicalKeyboardKey.insert, shift: true): _paste,
-        if (widget.onEscape != null) const SingleActivator(LogicalKeyboardKey.escape): widget.onEscape!,
+        if (open) ...{
+          const SingleActivator(LogicalKeyboardKey.tab): _accept,
+          const SingleActivator(LogicalKeyboardKey.enter): _accept,
+          const SingleActivator(LogicalKeyboardKey.arrowDown): () => setState(() => hintAt = (hintAt + 1) % hints.length),
+          const SingleActivator(LogicalKeyboardKey.arrowUp): () => setState(() => hintAt = (hintAt - 1) % hints.length),
+          const SingleActivator(LogicalKeyboardKey.escape): () => setState(() {
+                dismissed = _word()?.$2;
+                hints = const [];
+              }),
+        } else if (widget.onEscape != null)
+          const SingleActivator(LogicalKeyboardKey.escape): widget.onEscape!,
       },
       child: TextField(
         controller: ctl,
@@ -177,6 +238,30 @@ class _FieldState extends State<Field> {
             suffixIconConstraints: const BoxConstraints(minWidth: 24, minHeight: 24)),
       ),
     );
+    if (!open) return field;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      field,
+      Padding(
+        padding: const EdgeInsets.only(top: 3),
+        child: Wrap(spacing: 4, runSpacing: 3, children: [
+          for (var i = 0; i < hints.length; i++)
+            InkWell(
+              onTap: () => _accept(i),
+              borderRadius: BorderRadius.circular(4),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                decoration: BoxDecoration(
+                  color: i == hintAt ? C.selected : null,
+                  border: Border.all(color: i == hintAt ? C.accent : C.faint),
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: Text(hints[i], style: T.tiny.copyWith(color: i == hintAt ? C.fg : C.muted)),
+              ),
+            ),
+          Text('Tab — вставить', style: T.tiny.copyWith(color: C.faint)),
+        ]),
+      ),
+    ]);
   }
 }
 

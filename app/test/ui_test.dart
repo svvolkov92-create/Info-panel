@@ -6,6 +6,7 @@ import 'package:desktop_panel/core/notes.dart';
 import 'package:desktop_panel/core/storage.dart';
 import 'package:desktop_panel/ui/app.dart';
 import 'package:desktop_panel/ui/theme.dart';
+import 'package:desktop_panel/ui/widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -95,9 +96,7 @@ void main() {
       expect(find.text('Задачи на сегодня'), findsOneWidget);
 
       // поиск: выбор задачи открывает её карточку
-      await tester.tap(find.byTooltip('Меню'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Поиск задач (Ctrl+F)'));
+      await tester.tap(find.byTooltip('Поиск задач (Ctrl+F)'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byWidgetPredicate((w) => w is TextField && w.decoration?.hintText == 'Текст, заметка, подзадача или #метка'), 'юристам');
       await tester.pump();
@@ -340,13 +339,65 @@ void main() {
     m.dispose();
   });
 
-  testWidgets('шапка: только входящие и меню — на узкой панели ничего не налезает', (tester) async {
+  testWidgets('самая узкая панель (240px): ничего не вылезает за край', (tester) async {
     final m = model();
     await pump(tester, m, const Size(240, 900));
-    expect(find.byTooltip('Меню'), findsOneWidget);
-    expect(find.byIcon(Icons.search), findsNothing);
-    expect(find.byIcon(Icons.tune), findsNothing);
-    expect(tester.takeException(), isNull); // без переполнения строки
+    expect(tester.takeException(), isNull);
+    await tester.pump(const Duration(seconds: 10));
+    m.dispose();
+  });
+
+  testWidgets('строка задачи: метки-фильтр, выбор нескольких, подсказка меток, клавиши', (tester) async {
+    final m = model();
+    await pump(tester, m, const Size(1280, 820));
+    // плашка метки над списком включает фильтр
+    await tester.tap(find.text('#дом 1'));
+    await tester.pumpAndSettle();
+    expect(m.s['filter'], '#дом');
+    await tester.tap(find.text('#дом 1'));
+    await tester.pumpAndSettle();
+    expect(m.s['filter'], 'all');
+
+    // Ctrl+щелчок — выбор нескольких и панель действий
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.tap(find.text('Договор юристам').first);
+    await tester.tap(find.text('Купить билеты в Казань').first);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pumpAndSettle();
+    expect(find.text('Выбрано: 2'), findsOneWidget);
+    await tester.tap(find.widgetWithText(Btn, 'Завтра'));
+    await tester.pumpAndSettle();
+    final tomorrow = iso(addDays(dayOnly(now), 1));
+    expect(m.findTask('b')!['date'], tomorrow);
+    expect(m.findTask('d')!['date'], tomorrow);
+    m.undo();
+    expect(m.findTask('b')!['date'], iso(dayOnly(now)));
+    expect(m.findTask('d')!['date'], iso(dayOnly(now))); // один шаг отмены на всё
+    m.clearMulti();
+    await tester.pumpAndSettle();
+    expect(find.text('Выбрано: 2'), findsNothing);
+
+    // подсказка метки: «#ра» + Tab → «#работа »
+    final entry = find.byWidgetPredicate((w) => w is TextField && w.decoration?.hintText == 'Новая задача и Enter, или Ctrl+V списком');
+    await tester.enterText(entry, 'отчёт #ра');
+    await tester.pump();
+    expect(find.text('#работа'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    expect(tester.widget<TextField>(entry).controller!.text, 'отчёт #работа ');
+    await tester.enterText(entry, '');
+    await tester.pump();
+
+    // клавиши на выбранной задаче: 1 — высокий приоритет, P (З) — на завтра
+    Focus.of(tester.element(find.byType(Scaffold).first)).requestFocus();
+    await tester.pump();
+    m.setKbSel('d');
+    await tester.sendKeyEvent(LogicalKeyboardKey.digit1, physicalKey: PhysicalKeyboardKey.digit1);
+    expect(m.findTask('d')!['priority'], 'high');
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyP, physicalKey: PhysicalKeyboardKey.keyP);
+    expect(m.findTask('d')!['date'], tomorrow);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
     await tester.pump(const Duration(seconds: 10));
     m.dispose();
   });

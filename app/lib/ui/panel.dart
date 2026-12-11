@@ -118,8 +118,8 @@ class Header extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 4),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Expanded(child: _dragArea(clock)),
-        // в шапке два значка — входящие и «⋯», остальное в меню: на узкой панели значки не налезают друг на друга
         if (m.s['gtd'] != false) _InboxButton(desk: desk),
+        IconBtn(Icons.search, 'Поиск задач (Ctrl+F)', () => sc.actions.openSearch(context)),
         PopupMenuButton<VoidCallback>(
           tooltip: 'Меню',
           icon: Icon(Icons.more_horiz, size: 18, color: C.muted),
@@ -127,7 +127,6 @@ class Header extends StatelessWidget {
           constraints: const BoxConstraints(minWidth: 220),
           onSelected: (f) => f(),
           itemBuilder: (_) => [
-            PopupMenuItem(value: () => sc.actions.openSearch(context), child: const Text('Поиск задач (Ctrl+F)')),
             PopupMenuItem(value: () => sc.actions.openPalette(context), child: const Text('Все команды (Ctrl+K)')),
             PopupMenuItem(value: () => sc.actions.openWeek(context), child: const Text('Неделя')),
             PopupMenuItem(value: () => sc.actions.openMatrix(context), child: const Text('Матрица Эйзенхауэра')),
@@ -142,10 +141,11 @@ class Header extends StatelessWidget {
             PopupMenuItem(value: () => _toggleAll(m), child: const Text('Свернуть или развернуть все блоки')),
             const PopupMenuDivider(),
             PopupMenuItem(value: () => sc.actions.openSettings(context), child: const Text('Настройки…')),
-            if (desk != null && desk!.widgetMode)
-              PopupMenuItem(value: desk!.close, child: Text(desk!.hasTray ? 'Скрыть в трей' : 'Закрыть панель')),
           ],
         ),
+        IconBtn(Icons.tune, 'Настройки', () => sc.actions.openSettings(context)),
+        if (desk != null && desk!.widgetMode)
+          IconBtn(Icons.close, desk!.hasTray ? 'Скрыть в трей (вернуть — щелчок по значку)' : 'Закрыть панель', desk!.close),
       ]),
     );
     return head;

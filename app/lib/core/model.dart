@@ -1058,8 +1058,68 @@ class PanelModel extends ChangeNotifier {
   }
 
   // ===================== после изменений =====================
+  int _batch = 0;
+
+  /// Несколько правок — одним шагом отмены и одной перерисовкой (действия над выбранными задачами).
+  void batch(void Function() fn) {
+    _batch++;
+    try {
+      fn();
+    } finally {
+      _batch--;
+      if (_batch == 0) afterTasksChanged();
+    }
+  }
+
+  // ---- выбор нескольких задач (Ctrl/Shift+щелчок) ----
+  final multi = <String>{};
+
+  void toggleMulti(String id) {
+    multi.contains(id) ? multi.remove(id) : multi.add(id);
+    notifyListeners();
+  }
+
+  void selectRange(List<String> order, String from, String to) {
+    final a = order.indexOf(from), b = order.indexOf(to);
+    if (a < 0 || b < 0) return;
+    multi.addAll(order.sublist(math.min(a, b), math.max(a, b) + 1));
+    notifyListeners();
+  }
+
+  void clearMulti() {
+    if (multi.isEmpty) return;
+    multi.clear();
+    notifyListeners();
+  }
+
+  /// Подсказки клавиш у выбранной задачи, пока зажат Alt.
+  final altHint = ValueNotifier<bool>(false);
+
+  /// Подсказки для ввода: «#ра» → «#работа», «@те» → «@телефон»; частые — первыми.
+  List<String> suggestTags(String prefix) {
+    if (prefix.length < 2) return const [];
+    final ctx = prefix.startsWith('@');
+    final want = (ctx ? prefix : prefix.substring(1)).toLowerCase();
+    final count = <String, int>{};
+    for (final t in tasks) {
+      for (final g in ((t as Json)['tags'] as List?) ?? const []) {
+        final s = '$g';
+        if (s.startsWith('@') == ctx) count[s] = (count[s] ?? 0) + 1;
+      }
+    }
+    if (ctx) {
+      for (final c in contexts()) {
+        count.putIfAbsent(c, () => 0);
+      }
+    }
+    final list = count.keys.where((g) => g.toLowerCase().startsWith(want) && g.toLowerCase() != want).toList()
+      ..sort((a, b) => count[b]!.compareTo(count[a]!) != 0 ? count[b]!.compareTo(count[a]!) : a.compareTo(b));
+    return [for (final g in list.take(6)) ctx ? g : '#$g'];
+  }
+
   void afterTasksChanged({bool undoable = true}) {
     invalidate();
+    if (_batch > 0) return; // общий шаг отмены — в конце batch()
     hideUndo();
     applyAutoUrgency();
     if (undoable) {
