@@ -162,12 +162,16 @@ class _NoteViewState extends State<NoteView> {
 
 /// Одна заметка: чтение или правка, панель действий, обратные ссылки.
 class NoteEditor extends StatefulWidget {
-  const NoteEditor({super.key, required this.id, required this.onOpenNote, this.onTag, this.onBack, this.startEditing = false});
+  const NoteEditor(
+      {super.key, required this.id, required this.onOpenNote, this.onTag, this.onBack, this.startEditing = false, this.sticker = false});
   final String id;
   final void Function(String? id) onOpenNote;
   final void Function(String tag)? onTag;
   final VoidCallback? onBack;
   final bool startEditing;
+
+  /// Заметка в своём окне-стикере на рабочем столе.
+  final bool sticker;
 
   @override
   State<NoteEditor> createState() => _NoteEditorState();
@@ -245,6 +249,14 @@ class _NoteEditorState extends State<NoteEditor> {
         IconBtn(n['pinned'] == true ? Icons.push_pin : Icons.push_pin_outlined,
             n['pinned'] == true ? 'Открепить' : 'Закрепить сверху', () => m.togglePinNote(widget.id),
             color: n['pinned'] == true ? C.accent : C.muted),
+        if (!widget.sticker && Scope.of(context).actions.canDetach)
+          m.isDetached(stickerKey(widget.id))
+              ? IconBtn(Icons.sticky_note_2, 'Стикер на рабочем столе — убрать', () => Scope.of(context).actions.attachBlock(stickerKey(widget.id)),
+                  color: C.accent)
+              : IconBtn(Icons.sticky_note_2_outlined, 'Стикером на рабочий стол', () {
+                  _flush();
+                  Scope.of(context).actions.detachBlock(stickerKey(widget.id));
+                }),
         if (open > 0)
           Btn('Пункты → задачи ($open)', () {
             _flush();

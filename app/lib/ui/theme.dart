@@ -123,6 +123,8 @@ ThemeData buildTheme({required bool compact}) {
     visualDensity: compact ? VisualDensity.compact : VisualDensity.standard,
     colorScheme: ColorScheme.dark(primary: C.accent, secondary: C.rest, surface: C.card, error: C.danger),
     dividerColor: C.faint,
+    // фокус с клавиатуры (Tab) хорошо виден на любой кнопке и строке
+    focusColor: C.accent.withValues(alpha: 0.32),
     tooltipTheme: TooltipThemeData(
       waitDuration: const Duration(milliseconds: 500),
       decoration: BoxDecoration(color: C.bg, border: Border.all(color: C.faint), borderRadius: BorderRadius.circular(6)),

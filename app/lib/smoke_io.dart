@@ -7,12 +7,13 @@ import 'core/model.dart';
 import 'core/notes.dart';
 import 'ui/blocks_proc.dart';
 import 'ui/desktop.dart';
+import 'ui/system.dart';
 
 /// Самопроверка собранной программы на настоящей Windows (запускается в CI с ключом --smoke=файл):
 /// акрил и слюда включаются без падения, блок открепляется в отдельное окно (свой процесс),
 /// правки доходят из панели в окно блока и обратно, окно закрывается при возврате блока,
 /// панель выходит чисто.
-Future<void> runSmoke(String out, PanelModel m, DesktopWindow desk, BlockWindows multi) async {
+Future<void> runSmoke(String out, PanelModel m, DesktopWindow desk, BlockWindows multi, SystemIntegration sys) async {
   final r = <String, Object?>{'multi_ready': multi.ready};
   void step(String s) => m.storage.logError('проверка: $s');
   Future<T?> waitFor<T>(FutureOr<T?> Function() f, {int seconds = 20}) async {
@@ -42,6 +43,19 @@ Future<void> runSmoke(String out, PanelModel m, DesktopWindow desk, BlockWindows
       await Future<void>.delayed(const Duration(milliseconds: 700));
     }
     r['backdrop'] = 'ok';
+
+    // значок в трее с числом: картинка рисуется и Windows её принимает
+    r['tray'] = await sys.updateTray(force: 7);
+    await sys.updateTray(force: 0);
+    step('трей: ${r['tray']}');
+
+    // заметка стикером: своё окно с заголовком заметки, закрывается при «убрать»
+    final sticker = stickerKey(m.addNote('Стикер проверки'));
+    m.detachBlock(sticker, [400, 60, 280, 300]);
+    r['sticker'] = await waitFor(() => m.storage.windowExists('Информационная панель — Стикер проверки') ? true : null);
+    m.attachBlock(sticker);
+    r['sticker_gone'] = await waitFor(() => !m.storage.windowExists('Информационная панель — Стикер проверки') ? true : null, seconds: 10);
+    step('стикер: ${r['sticker']}, закрылся: ${r['sticker_gone']}');
 
     for (var round = 1; round <= 2; round++) {
       step('круг $round: открепляю блок');

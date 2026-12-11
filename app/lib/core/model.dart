@@ -409,6 +409,7 @@ class PanelModel extends ChangeNotifier {
   void dispose() {
     _tick?.cancel();
     flushSave();
+    _mergedTimer?.cancel();
     super.dispose();
   }
 
@@ -1180,7 +1181,12 @@ class PanelModel extends ChangeNotifier {
   void save() {
     _saveTimer?.cancel();
     _saveTimer = Timer(saveDelay, flushSave);
+    if (saveState.value != 'error') saveState.value = 'saving';
   }
+
+  /// Значок в шапке: ok — всё записано, saving — запись через миг, merged — слиты чужие правки, error — не записалось.
+  final saveState = ValueNotifier<String>('ok');
+  Timer? _mergedTimer;
 
   /// Настройки, которые принадлежат компьютеру, а не данным: при общей (облачной) папке у каждого ПК свои.
   static const localKeys = ['ui_bounds', 'ui_bounds_window', 'detached', 'ui_mode', 'ui_layer', 'alpha', 'ui_scale',
@@ -1191,8 +1197,15 @@ class PanelModel extends ChangeNotifier {
     _saveTimer?.cancel();
     _saveTimer = null;
     final merged = _mergeDisk();
-    storage.write(data);
+    final ok = storage.write(data);
     storage.writeLocal({for (final k in localKeys) if (s.containsKey(k)) k: s[k]});
+    saveState.value = !ok ? 'error' : merged ? 'merged' : 'ok';
+    _mergedTimer?.cancel();
+    if (merged && ok) {
+      _mergedTimer = Timer(const Duration(seconds: 4), () {
+        if (saveState.value == 'merged') saveState.value = 'ok';
+      });
+    }
     if (pending || merged) onSaved?.call();
   }
 

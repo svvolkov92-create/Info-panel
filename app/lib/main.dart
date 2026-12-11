@@ -49,7 +49,7 @@ Future<void> main(List<String> args) async {
   m.start();
   runApp(PanelApp(m: m, desk: desk, sys: sys, multi: multi));
   if (smoke != null && desk != null && multi != null) {
-    await runSmoke(smoke.substring(8), m, desk, multi);
+    await runSmoke(smoke.substring(8), m, desk, multi, sys);
   }
 }
 

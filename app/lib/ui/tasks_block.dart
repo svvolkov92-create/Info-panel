@@ -637,7 +637,16 @@ class _TaskRowState extends State<TaskRow> {
                 child: Text(t['time'] as String, style: TextStyle(fontSize: font, color: done ? C.faint : C.muted, height: 1.25)),
               ),
             ),
-          Expanded(child: InkWell(onTap: widget.editing ? null : () => _titleTap(m, id), child: titleArea)),
+          Expanded(
+            child: InkWell(
+              onTap: widget.editing ? null : () => _titleTap(m, id),
+              // Tab по задачам: сфокусированная становится выбранной — работают клавиши З, Д, О, 1–3, пробел
+              onFocusChange: (f) {
+                if (f && m.kbSel != id) m.setKbSel(id);
+              },
+              child: titleArea,
+            ),
+          ),
           // точка приоритета — всегда на своём месте, чтобы строка не меняла ширину
           SizedBox(
             width: 12,

@@ -670,4 +670,32 @@ void main() {
       expect(m.findTask('a')!['list'], 'next');
     });
   });
+
+  group('значок и сохранение', () {
+    test('icoFromPng: заголовок ICO и PNG внутри', () {
+      final png = List<int>.generate(100, (i) => i);
+      final ico = icoFromPng(png, 32);
+      expect(ico.sublist(0, 6), [0, 0, 1, 0, 1, 0]);
+      expect(ico[6], 32);
+      expect(ico[7], 32);
+      expect(ico[14] | (ico[15] << 8), 100); // размер картинки
+      expect(ico[18], 22); // смещение
+      expect(ico.sublist(22), png);
+    });
+
+    test('saveState: запись через миг, потом сохранено', () {
+      final m = makeModel();
+      expect(m.saveState.value, 'ok');
+      m.addTask('A');
+      expect(m.saveState.value, 'saving');
+      m.flushSave();
+      expect(m.saveState.value, 'ok');
+    });
+
+    test('стикер: ключ окна заметки', () {
+      expect(stickerKey('n1'), 'note:n1');
+      expect(stickerNote('note:n1'), 'n1');
+      expect(stickerNote('notes'), isNull);
+    });
+  });
 }

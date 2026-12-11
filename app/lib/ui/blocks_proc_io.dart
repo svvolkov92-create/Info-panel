@@ -10,6 +10,7 @@ import '../core/model.dart';
 import '../core/notes.dart';
 import '../core/storage.dart';
 import 'desktop.dart';
+import 'panel.dart' show blockTitle;
 
 /// Слежение за data.json: файл записало другое окно (панель или откреплённый блок) — перечитываем.
 class DataSync {
@@ -70,12 +71,17 @@ class BlockWindows {
   }
 
   void _reconcile() {
-    final want = {for (final k in m.detached.keys) if (blockOrder.contains(k)) k};
+    final want = {for (final k in m.detached.keys) if (blockOrder.contains(k) || _liveSticker(k)) k};
     for (final k in want) {
       if (!_procs.containsKey(k) && !_starting.contains(k)) _launch(k);
     }
     // вернутые в панель блоки закрываются сами, когда видят это в data.json
     m.saveDelay = want.isEmpty ? const Duration(seconds: 1) : const Duration(milliseconds: 150);
+  }
+
+  bool _liveSticker(String key) {
+    final n = m.findNote(stickerNote(key));
+    return n != null && n['trashed'] == null;
   }
 
   Future<void> _launch(String key) async {
@@ -124,15 +130,17 @@ Future<bool> runBlockProcessIfAny(List<String> args, Widget Function(PanelModel 
   if (key == null || !isDesktop) return false;
   final parent = int.tryParse(arg('parent') ?? '');
   final trace = args.contains('--trace');
-  Storage.windowTitle = 'Информационная панель — ${blockNames[key] ?? key}';
   final m = PanelModel()
     ..replica = true
     ..saveDelay = const Duration(milliseconds: 150);
+  final noteId = stickerNote(key);
+  bool gone() => noteId != null && (m.findNote(noteId) == null || m.findNote(noteId)!['trashed'] != null);
   void step(String s) {
     if (trace) m.storage.logError('окно блока $key: $s');
   }
 
   m.load();
+  Storage.windowTitle = 'Информационная панель — ${blockTitle(m, key)}';
   step('данные прочитаны');
   Never leave() {
     if (m.hasPendingSave) m.flushSave();
@@ -141,10 +149,18 @@ Future<bool> runBlockProcessIfAny(List<String> args, Widget Function(PanelModel 
   }
 
   if (!m.isDetached(key)) leave(); // блок уже вернули в панель
+  if (gone()) {
+    m.attachBlock(key); // заметку удалили — стикер больше не нужен
+    leave();
+  }
   final desk = DesktopWindow(m, blockKey: key);
   final sync = DataSync(m, onReload: () => step('перечитал: задач ${m.tasks.length}'));
   m.addListener(() {
     if (!m.isDetached(key)) leave(); // вернули — здесь или в панели
+    if (gone()) {
+      m.attachBlock(key);
+      leave();
+    }
   });
   sync.start();
   if (parent != null) {

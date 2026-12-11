@@ -8,6 +8,10 @@ final noteTagRe = RegExp(r'(?<![\S])#([\p{L}\p{N}_-]+)', unicode: true);
 final noteLinkRe = RegExp(r'\[\[([^\[\]\n]+)\]\]');
 final _checkRe = RegExp(r'^(\s*(?:[-*]\s+)?)\[( |x|X|х|Х)\]\s?');
 
+/// Ключ окна-стикера заметки среди откреплённых окон.
+String stickerKey(String noteId) => 'note:$noteId';
+String? stickerNote(String key) => key.startsWith('note:') ? key.substring(5) : null;
+
 String noteTitle(Json n) {
   for (final l in '${n['text'] ?? ''}'.split('\n')) {
     final t = l.replaceFirst(RegExp(r'^#+\s+'), '').trim();

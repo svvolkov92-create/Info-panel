@@ -7,6 +7,8 @@ class SystemIntegration {
   final DesktopWindow? desk;
   void Function(String id)? onOpenTask;
   void Function()? onSettings;
+  void Function()? onNewTask;
+  Future<String> updateTray({int? force}) async => 'нет трея';
 
   Future<void> init() async {}
   Future<void> notify(Notice n) async {}

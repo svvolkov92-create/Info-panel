@@ -121,6 +121,22 @@ DateTime dayOf(Map t, DateTime fallback) => tryIso(t['date']) ?? fallback;
 
 const goalsLimit = 5;
 
+/// Файл .ico с одной картинкой PNG внутри (так умеет Windows начиная с Vista) — для значка в трее с числом.
+List<int> icoFromPng(List<int> png, int size) {
+  void u16(List<int> b, int v) => b.addAll([v & 0xff, (v >> 8) & 0xff]);
+  void u32(List<int> b, int v) => b.addAll([v & 0xff, (v >> 8) & 0xff, (v >> 16) & 0xff, (v >> 24) & 0xff]);
+  final b = <int>[];
+  u16(b, 0); // зарезервировано
+  u16(b, 1); // тип: значок
+  u16(b, 1); // одна картинка
+  b.addAll([size >= 256 ? 0 : size, size >= 256 ? 0 : size, 0, 0]);
+  u16(b, 1); // плоскости
+  u16(b, 32); // бит на пиксель
+  u32(b, png.length);
+  u32(b, 6 + 16); // картинка сразу за заголовком
+  return b..addAll(png);
+}
+
 /// Выпуск для карточки «Что нового»: меняется вместе со списком изменений в panel.dart.
 const whatsNewId = '2.1';
 const remindBefore = 10; // минут до задачи со временем

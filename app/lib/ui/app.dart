@@ -165,6 +165,14 @@ class _HomeState extends State<Home> {
     widget.sys?.onSettings = () {
       if (mounted) widget.actions.openSettings(context);
     };
+    widget.sys?.onNewTask = () {
+      if (!mounted) return;
+      inputDialog(context, 'Новая задача', 'Как в поле ввода: «завтра 15:00 отчёт ~2ч #работа».', [('Задача', '')], (v) {
+        if (v[0].isEmpty) return 'Напишите задачу';
+        m.addTask(v[0]);
+        return null;
+      }, okText: 'Добавить');
+    };
     // разбор хвостов при запуске: модель уже знает о нём, а окно открываем, когда интерфейс готов
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && m.pendingMorningReview) {
@@ -370,7 +378,8 @@ class AppActions implements PanelActions {
   final BlockWindows? multi;
 
   @override
-  bool get canDetach => multi?.ready ?? false;
+  // из окна блока (стикера) тоже можно: запись в data.json увидит панель и откроет окно
+  bool get canDetach => multi?.ready ?? (desk?.isBlock ?? false);
 
   /// Блок — в отдельное окно рядом с панелью: слева от неё, а если там край экрана — справа.
   @override

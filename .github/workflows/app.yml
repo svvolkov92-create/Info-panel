@@ -105,7 +105,7 @@ jobs:
               r = json.load(open(sys.argv[1], encoding='utf-8'))
           except Exception as e:
               print('no result:', e); sys.exit(1)
-          ok = r.get('multi_ready') and r.get('backdrop') == 'ok' and not r.get('error') and all(r.get(k + str(n)) is True for n in (1, 2) for k in ('window_', 'block_to_main_', 'main_to_block_', 'window_gone_', 'capsule_', 'capsule_back_')) and all(r.get('block_exit_' + str(n)) == 0 for n in (1, 2))
+          ok = r.get('multi_ready') and r.get('backdrop') == 'ok' and r.get('tray') == 'ok' and r.get('sticker') is True and r.get('sticker_gone') is True and not r.get('error') and all(r.get(k + str(n)) is True for n in (1, 2) for k in ('window_', 'block_to_main_', 'main_to_block_', 'window_gone_', 'capsule_', 'capsule_back_')) and all(r.get('block_exit_' + str(n)) == 0 for n in (1, 2))
           print('SMOKE OK' if ok else 'SMOKE FAILED: ' + json.dumps(r, ensure_ascii=False))
           sys.exit(0 if ok else 1)
           PY

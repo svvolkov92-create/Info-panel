@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:window_manager/window_manager.dart' show ResizeEdge;
@@ -113,14 +114,14 @@ class Header extends StatelessWidget {
             style: TextStyle(fontSize: compact ? 32 : 42, fontWeight: FontWeight.w300, height: 1, color: C.fg)),
         SizedBox(height: compact ? 3 : 6),
         Text('${weekdays[wd(now)]}, ${dayLong(now)} ${now.year}', style: T.small.copyWith(color: C.muted)),
-        if (m.nextUp(now) case (final at, final title))
+        if (m.nextUp(m.clockNow()) case (final at, final title))
           Padding(
             padding: const EdgeInsets.only(top: 2),
             child: Text(
-              '${nextUpWhen(at, now)} — $title',
+              '${nextUpWhen(at, m.clockNow())} — $title',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: T.small.copyWith(color: at.difference(now).inMinutes < 15 ? C.warn : C.accent),
+              style: T.small.copyWith(color: at.difference(m.clockNow()).inMinutes < 15 ? C.warn : C.accent),
             ),
           ),
       ]),
@@ -129,6 +130,7 @@ class Header extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 4),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Expanded(child: _dragArea(clock)),
+        const _SaveMark(),
         if (m.s['gtd'] != false) _InboxButton(desk: desk),
         IconBtn(Icons.search, 'Поиск задач (Ctrl+F)', () => sc.actions.openSearch(context)),
         PopupMenuButton<VoidCallback>(
@@ -202,11 +204,15 @@ class Header extends StatelessWidget {
 
 /// Что изменилось в этой версии (номер — whatsNewId в core.dart): карточка покажется один раз.
 const whatsNew = [
-  'Время и оценка задачи меняются щелчком прямо в строке, без окна',
+  'Время, оценка и перенос задачи — щелчком прямо в строке, без окна',
   'Ctrl+щелчок и Shift+щелчок выбирают несколько задач — их можно перенести, пометить или закрыть разом',
   'Выбранной задаче хватает одной клавиши: З — завтра, Д — дата, О — оценка, 1–3 — приоритет. Зажмите Alt — подсказка',
-  'При вводе «#» и «@» панель подсказывает метки и контексты, а над списком — плашки меток для фильтра',
-  'Задачи можно бросать на дни недели, в любое место списка и на разделы GTD',
+  'При вводе «#» и «@» панель подсказывает метки, а над списком — плашки меток для фильтра',
+  '«◷ по часам» — день на шкале: задачи без времени перетаскиваются на час, накладки обведены',
+  'Встречи из календарей видны в неделе, ближайшее дело — под часами и в капсуле',
+  'Правый щелчок по дню календаря — задача или событие на этот день',
+  'Заметку можно повесить стикером на рабочий стол',
+  'В трее — число дел на сегодня и пункт «Новая задача…»; в шапке — значок сохранения',
   'В настройках — вкладки и поиск',
 ];
 
@@ -246,12 +252,49 @@ class WhatsNewCard extends StatelessWidget {
   }
 }
 
+/// Название окна блока; у стикера — заголовок заметки.
+String blockTitle(PanelModel m, String key) {
+  final id = stickerNote(key);
+  if (id == null) return blockNames[key] ?? key;
+  final n = m.findNote(id);
+  return n == null ? 'Заметка' : noteTitle(n);
+}
+
 /// «через 25 мин» в пределах часа, дальше — «в 14:00».
 String nextUpWhen(DateTime at, DateTime now) {
   final mins = (at.difference(now).inSeconds / 60).ceil();
   if (mins <= 0) return 'сейчас';
   if (mins < 60) return 'через $mins мин';
   return 'в ${two(at.hour)}:${two(at.minute)}';
+}
+
+/// Сохранено ли: тихая галочка, кружок во время записи, отметка слияния, красный знак при ошибке.
+class _SaveMark extends StatelessWidget {
+  const _SaveMark();
+
+  @override
+  Widget build(BuildContext context) {
+    final m = Scope.of(context).m;
+    return ValueListenableBuilder<String>(
+      valueListenable: m.saveState,
+      builder: (context, st, _) {
+        final (icon, color, tip) = switch (st) {
+          'saving' => (Icons.sync, C.muted, 'Сохраняю…'),
+          'merged' => (Icons.merge_type, C.accent, 'Слиты правки из другого окна или с другого компьютера'),
+          'error' => (Icons.error_outline, C.danger, 'Не удалось сохранить. Щёлкните — откроется журнал ошибок'),
+          _ => (Icons.cloud_done_outlined, C.faint, 'Всё сохранено${m.storage.customDir ? ' в ${m.storage.dataDir}' : ''}'),
+        };
+        return Tooltip(
+          message: tip,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(5),
+            onTap: st == 'error' ? () => m.storage.openExternal(m.storage.logPath) : null,
+            child: Padding(padding: const EdgeInsets.all(4), child: Icon(icon, size: 14, color: color)),
+          ),
+        );
+      },
+    );
+  }
 }
 
 /// Значок входящих в шапке: число неразобранных. В окне с колонкой GTD открывает раздел, в виджете — окно GTD.
@@ -343,7 +386,7 @@ class _Capsule extends StatelessWidget {
       _ => '',
     };
     // у задач и календаря вместо названия — что ближе всего: встреча или задача со временем, иначе первая несделанная
-    String label = blockNames[key] ?? key;
+    String label = blockTitle(m, key);
     String? tip;
     if (key == 'tasks' || key == 'calendar') {
       final now = m.clockNow();
@@ -360,7 +403,7 @@ class _Capsule extends StatelessWidget {
     return LayoutBuilder(builder: (context, c) {
       final vertical = c.maxHeight > c.maxWidth;
       final parts = [
-        Icon(icons[key] ?? Icons.widgets_outlined, size: 16, color: C.accent),
+        Icon(icons[key] ?? (stickerNote(key) != null ? Icons.sticky_note_2_outlined : Icons.widgets_outlined), size: 16, color: C.accent),
         if (count.isNotEmpty) Text(count, style: T.small.copyWith(fontWeight: FontWeight.w600)),
         if (!vertical)
           Flexible(
@@ -428,6 +471,25 @@ class _BlockCardState extends State<BlockCard> {
       'notes' => (Text('Заметки', style: T.title), null, const NotesBlock()),
       'stats' => (Text('Итоги недели', style: T.title), null, const StatsBlock()),
       'events' => (Text('События', style: T.title), null, const EventsBlock()),
+      _ when stickerNote(blockKey) != null => (
+          Text(blockTitle(m, blockKey), style: T.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+          null,
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            // редактору нужна высота: стикер занимает окно целиком
+            child: SizedBox(
+              height: math.max(120.0, MediaQuery.sizeOf(context).height - 64),
+              child: NoteEditor(
+                key: ValueKey(blockKey),
+                id: stickerNote(blockKey)!,
+                sticker: true,
+                onOpenNote: (id) {
+                  if (id != null) sc.actions.detachBlock(stickerKey(id)); // ссылка на заметку — ещё один стикер рядом
+                },
+              ),
+            ),
+          ),
+        ),
       _ => (Text(blockKey), null, const SizedBox.shrink()),
     };
     final summary = shut ? _summary(m) : null;
@@ -472,7 +534,10 @@ class _BlockCardState extends State<BlockCard> {
                 builder: (_, cap, __) => IconBtn(cap ? Icons.unfold_more : Icons.unfold_less,
                     cap ? 'Не сворачивать в капсулу' : 'Свернуть в капсулу у края экрана', () => win.setCapsule(!cap), size: 13),
               ),
-            if (win != null) IconBtn(Icons.close_fullscreen, 'Вернуть в панель', () => sc.actions.attachBlock(blockKey), size: 13),
+            if (win != null)
+              stickerNote(blockKey) != null
+                  ? IconBtn(Icons.close, 'Закрыть стикер (заметка останется)', () => sc.actions.attachBlock(blockKey), size: 13)
+                  : IconBtn(Icons.close_fullscreen, 'Вернуть в панель', () => sc.actions.attachBlock(blockKey), size: 13),
           ]),
         ),
         // плавно: высота съезжает, содержимое при раскрытии проявляется (без анимации, если она отключена в Windows)
