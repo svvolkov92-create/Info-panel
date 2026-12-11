@@ -605,7 +605,14 @@ class _RepeatDialogState extends State<RepeatDialog> {
             ...row,
           ]),
         );
-    return AlertDialog(
+    void save() {
+      if (untilCtl.text.trim().isNotEmpty && _until(m) == null) return;
+      m.setRepeat(widget.id, rule);
+      m.setRepeatUntil(widget.id, _until(m));
+      Navigator.pop(context);
+    }
+
+    return EnterToSubmit(onEnter: save, child: AlertDialog(
       backgroundColor: C.bg,
       title: Text('Повтор: «${short(t['text'] as String, 36)}»', style: T.title.copyWith(fontSize: 15)),
       content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -645,14 +652,9 @@ class _RepeatDialogState extends State<RepeatDialog> {
       ]),
       actions: [
         Btn('Отмена', () => Navigator.pop(context), color: C.muted, size: 13),
-        Btn('Сохранить', () {
-          if (untilCtl.text.trim().isNotEmpty && _until(m) == null) return;
-          m.setRepeat(widget.id, rule);
-          m.setRepeatUntil(widget.id, _until(m));
-          Navigator.pop(context);
-        }, size: 13, bold: true),
+        Btn('Сохранить', save, size: 13, bold: true),
       ],
-    );
+    ));
   }
 }
 

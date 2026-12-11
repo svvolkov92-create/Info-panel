@@ -36,15 +36,32 @@ class GtdRail extends StatelessWidget {
     final m = Scope.of(context).m;
     Widget item(String key, String label, IconData icon, {int? count, Color? countColor}) {
       final sel = m.gtdView == key;
+      // задачу можно бросить на раздел: «Панель» — на сегодня, списки GTD — в список
+      void drop(String id) {
+        if (key == 'panel') {
+          m.moveTaskDate(id, m.today);
+        } else if (key == 'waiting') {
+          askDelegate(context, id);
+        } else {
+          m.setList(id, key);
+        }
+      }
+
+      final droppable = const {'panel', 'inbox', 'next', 'waiting', 'someday'}.contains(key);
       return Padding(
         padding: const EdgeInsets.only(bottom: 2),
-        child: InkWell(
+        child: DragTarget<DragTask>(
+          onWillAcceptWithDetails: (_) => droppable,
+          onAcceptWithDetails: (dd) => drop(dd.data.id),
+          builder: (context, cand, _) => InkWell(
           onTap: () => m.setGtdView(key),
           borderRadius: BorderRadius.circular(6),
           hoverColor: C.hover,
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-            decoration: BoxDecoration(color: sel ? C.selected : null, borderRadius: BorderRadius.circular(6)),
+            decoration: BoxDecoration(
+                color: cand.isNotEmpty ? C.warn.withValues(alpha: 0.35) : (sel ? C.selected : null),
+                borderRadius: BorderRadius.circular(6)),
             child: Row(children: [
               Icon(icon, size: 15, color: sel ? C.accent : C.muted),
               const SizedBox(width: 8),
@@ -52,6 +69,7 @@ class GtdRail extends StatelessWidget {
               if (count != null && count > 0) Text('$count', style: T.tiny.copyWith(color: countColor ?? C.muted)),
             ]),
           ),
+        ),
         ),
       );
     }

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -318,11 +319,27 @@ Future<void> inputDialog(BuildContext context, String title, String hint, List<(
   );
 }
 
+/// Во всех диалогах одинаково: Enter — главное действие (кнопка справа), Esc — закрыть.
+class EnterToSubmit extends StatelessWidget {
+  const EnterToSubmit({super.key, required this.onEnter, required this.child});
+  final VoidCallback onEnter;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => CallbackShortcuts(
+        bindings: {
+          const SingleActivator(LogicalKeyboardKey.enter): onEnter,
+          const SingleActivator(LogicalKeyboardKey.numpadEnter): onEnter,
+        },
+        child: Focus(autofocus: true, child: child),
+      );
+}
+
 /// Подтверждение действия; возвращает true, если согласились.
 Future<bool> confirmDialog(BuildContext context, String title, String text, {String yes = 'Да'}) async {
   final r = await showDialog<bool>(
     context: context,
-    builder: (ctx) => AlertDialog(
+    builder: (ctx) => EnterToSubmit(onEnter: () => Navigator.pop(ctx, true), child: AlertDialog(
       backgroundColor: C.bg,
       title: Text(title, style: T.title.copyWith(fontSize: 15)),
       content: Text(text, style: T.small),
@@ -330,7 +347,7 @@ Future<bool> confirmDialog(BuildContext context, String title, String text, {Str
         Btn('Отмена', () => Navigator.pop(ctx, false), color: C.muted, size: 13),
         Btn(yes, () => Navigator.pop(ctx, true), size: 13, bold: true),
       ],
-    ),
+    )),
   );
   return r == true;
 }

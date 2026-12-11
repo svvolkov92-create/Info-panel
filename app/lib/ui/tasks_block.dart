@@ -89,7 +89,10 @@ class _TasksBlockState extends State<TasksBlock> {
       if (q1 > q1Limit) '«Сделать сейчас»: $q1 при лимите $q1Limit',
       if (est > limit) 'запланировано ${fmtEst(est)} из ${fmtEst(limit)}',
     ];
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    // задачу из «Будущих», недели или GTD можно бросить в любое место блока — она переедет на этот день
+    return DragTarget<DragTask>(
+      onAcceptWithDetails: (dd) => m.moveTaskOrder(dd.data.id, null),
+      builder: (context, cand, _) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (est > 0 && limit > 0)
         Padding(
           padding: const EdgeInsets.only(top: 5),
@@ -183,7 +186,7 @@ class _TasksBlockState extends State<TasksBlock> {
                 ]),
               ),
       ),
-    ]);
+    ]));
   }
 
   Widget _controls(PanelModel m) {
@@ -733,17 +736,17 @@ class _TaskRowState extends State<TaskRow> {
   }
 
   /// Меню у курсора: быстрые значения без диалога.
-  Future<T?> _quick<T>(List<(String, T)> items) {
+  Future<V?> _quick<V>(List<(String, V)> items) {
     final box = context.findRenderObject() as RenderBox?;
     final overlay = Overlay.of(context).context.findRenderObject() as RenderBox?;
     final at = _tapAt ?? (box == null ? Offset.zero : box.localToGlobal(box.size.topRight(Offset.zero)));
     final size = overlay?.size ?? Size.zero;
-    return showMenu<T>(
+    return showMenu<V>(
       context: context,
       color: C.card,
       position: RelativeRect.fromLTRB(at.dx, at.dy, size.width - at.dx, size.height - at.dy),
       items: [
-        for (final (label, v) in items) PopupMenuItem<T>(value: v, height: 30, child: Text(label, style: T.small)),
+        for (final (label, v) in items) PopupMenuItem<V>(value: v, height: 30, child: Text(label, style: T.small)),
       ],
     );
   }
