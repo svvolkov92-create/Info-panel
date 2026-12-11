@@ -685,6 +685,7 @@ void main() {
 
     test('saveState: запись через миг, потом сохранено', () {
       final m = makeModel();
+      m.flushSave();
       expect(m.saveState.value, 'ok');
       m.addTask('A');
       expect(m.saveState.value, 'saving');
