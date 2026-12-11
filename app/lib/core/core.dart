@@ -120,6 +120,9 @@ const gtdLists = {'inbox': 'Входящие', 'next': 'Следующие де�
 DateTime dayOf(Map t, DateTime fallback) => tryIso(t['date']) ?? fallback;
 
 const goalsLimit = 5;
+
+/// Выпуск для карточки «Что нового»: меняется вместе со списком изменений в panel.dart.
+const whatsNewId = '2.1';
 const remindBefore = 10; // минут до задачи со временем
 const undoDepth = 50;
 const futureMaxRows = 60;

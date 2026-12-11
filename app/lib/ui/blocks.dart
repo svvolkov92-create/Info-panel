@@ -150,8 +150,57 @@ class _Day extends StatelessWidget {
         if (items.length > 8) TextSpan(text: '\nи ещё ${items.length - 8}', style: TextStyle(color: C.muted)),
         if (items.isEmpty) TextSpan(text: '\nЗадач нет', style: TextStyle(color: C.faint)),
       ]),
-      child: cell,
+      child: GestureDetector(
+        onSecondaryTapDown: (e) => dayMenu(context, d, e.globalPosition),
+        onLongPressStart: (e) => dayMenu(context, d, e.globalPosition),
+        child: cell,
+      ),
     );
+  }
+}
+
+/// Правый щелчок (или долгое нажатие) по дню: задача или событие на этот день, неделя.
+Future<void> dayMenu(BuildContext context, DateTime d, Offset at) async {
+  final sc = Scope.of(context);
+  final m = sc.m;
+  final size = MediaQuery.sizeOf(context);
+  final past = d.isBefore(m.today);
+  final v = await showMenu<String>(
+    context: context,
+    color: C.card,
+    position: RelativeRect.fromLTRB(at.dx, at.dy, size.width - at.dx, size.height - at.dy),
+    items: [
+      PopupMenuItem(enabled: false, height: 26, child: Text('${weekdays[wd(d)]}, ${dayLong(d)}', style: T.tiny)),
+      PopupMenuItem(value: 'show', height: 30, child: Text('Показать задачи дня', style: T.small)),
+      if (!past) PopupMenuItem(value: 'task', height: 30, child: Text('Новая задача на этот день…', style: T.small)),
+      PopupMenuItem(value: 'event', height: 30, child: Text('Событие на этот день…', style: T.small)),
+      if (!past && d != m.today && m.tasksFor(m.today).any((t) => t['done'] != true))
+        PopupMenuItem(value: 'pull', height: 30, child: Text('Перенести сюда несделанное с сегодня', style: T.small)),
+      PopupMenuItem(value: 'week', height: 30, child: Text('Открыть неделю', style: T.small)),
+    ],
+  );
+  if (v == null || !context.mounted) return;
+  final date = '${two(d.day)}.${two(d.month)}.${d.year}';
+  switch (v) {
+    case 'show':
+      m.selectDay(d);
+    case 'task':
+      await inputDialog(context, 'Задача на ${dayLong(d)}', 'Время, оценку и метки можно написать прямо в тексте: «15:00 созвон ~30м #работа».',
+          [('Что сделать', '')], (x) {
+        if (x[0].isEmpty) return 'Напишите задачу';
+        m.addTaskOn(x[0], d);
+        return null;
+      }, okText: 'Добавить');
+    case 'event':
+      await inputDialog(context, 'Событие на ${dayLong(d)}', 'Отпуск, день рождения, дедлайн — появится в блоке «События».',
+          [('Название', '')], (x) {
+        if (x[0].isEmpty) return 'Напишите название';
+        return m.addEvent('${x[0]} $date');
+      }, okText: 'Добавить');
+    case 'pull':
+      m.pullTasks(m.today, d);
+    case 'week':
+      sc.actions.openWeek(context, start: addDays(d, -wd(d)));
   }
 }
 

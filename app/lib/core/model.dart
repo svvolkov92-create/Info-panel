@@ -145,6 +145,8 @@ class PanelModel extends ChangeNotifier {
       'pomo_log': [], 'goals': <String, dynamic>{}, 'templates': [], 'settings': defaultSettings(),
     };
     final loaded = demo ?? storage.read();
+    // при первом запуске рассказывать «что нового» незачем — новое всё
+    if (loaded == null) (d['settings'] as Json)['seen_whats_new'] = whatsNewId;
     if (loaded != null) {
       try {
         for (final k in ['tasks', 'recurring', 'events', 'notes', 'pomodoros', 'pomo_cycle', 'prodcal',
@@ -689,6 +691,13 @@ class PanelModel extends ChangeNotifier {
   }
 
   /// Добавляет задачу из строки ввода. Возвращает дату, если она отличается от выбранной.
+  /// Задача на конкретный день (из меню дня в календаре): дата в тексте не ищется.
+  void addTaskOn(String raw, DateTime d) {
+    if (raw.trim().isEmpty) return;
+    tasks.add(newTask(raw, date: d));
+    afterTasksChanged();
+  }
+
   DateTime? addTask(String raw) {
     if (raw.trim().isEmpty) return null;
     final t = newTask(raw);

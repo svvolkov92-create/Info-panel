@@ -592,6 +592,6 @@ Json demoData(DateTime now) {
       {'id': 'n4', 'created': '${d(-20)} 09:00', 'updated': '${d(-4)} 09:10',
         'text': 'Идеи для рассылки\n[ ] итоги года\n[ ] опрос подписчиков\n#работа'},
     ],
-    'settings': {'review': false},
+    'settings': {'review': false, 'seen_whats_new': whatsNewId},
   };
 }

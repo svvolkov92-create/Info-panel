@@ -38,6 +38,7 @@ class PanelView extends StatelessWidget {
           child: ListView(padding: EdgeInsets.fromLTRB(gap + 2, gap + 2, gap + 2, gap + 12), children: [
             Header(desk: desk),
             SizedBox(height: gap),
+            WhatsNewCard(gap: gap),
             for (final k in keys) BlockCard(blockKey: k, gap: gap),
           ]),
         );
@@ -68,7 +69,7 @@ class PanelView extends StatelessWidget {
           : Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               SizedBox(
                 width: 340,
-                child: Scrollbar(child: ListView(children: [for (final k in left) BlockCard(blockKey: k, gap: gap)])),
+                child: Scrollbar(child: ListView(children: [WhatsNewCard(gap: gap), for (final k in left) BlockCard(blockKey: k, gap: gap)])),
               ),
               SizedBox(width: gap + 4),
               Expanded(
@@ -186,6 +187,52 @@ class Header extends StatelessWidget {
       items: items,
     );
     f?.call();
+  }
+}
+
+/// Что изменилось в этой версии (номер — whatsNewId в core.dart): карточка покажется один раз.
+const whatsNew = [
+  'Время и оценка задачи меняются щелчком прямо в строке, без окна',
+  'Ctrl+щелчок и Shift+щелчок выбирают несколько задач — их можно перенести, пометить или закрыть разом',
+  'Выбранной задаче хватает одной клавиши: З — завтра, Д — дата, О — оценка, 1–3 — приоритет. Зажмите Alt — подсказка',
+  'При вводе «#» и «@» панель подсказывает метки и контексты, а над списком — плашки меток для фильтра',
+  'Задачи можно бросать на дни недели, в любое место списка и на разделы GTD',
+  'В настройках — вкладки и поиск',
+];
+
+class WhatsNewCard extends StatelessWidget {
+  const WhatsNewCard({super.key, required this.gap});
+  final double gap;
+
+  @override
+  Widget build(BuildContext context) {
+    final m = Scope.of(context).m;
+    if (m.s['seen_whats_new'] == whatsNewId) return const SizedBox.shrink();
+    return Container(
+      margin: EdgeInsets.only(bottom: gap),
+      padding: const EdgeInsets.fromLTRB(10, 6, 4, 8),
+      decoration: BoxDecoration(
+        color: mix(C.block, C.accent, 0.12),
+        borderRadius: BorderRadius.circular(C.cardRadius),
+        border: Border.all(color: C.accent.withValues(alpha: 0.5)),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Icon(Icons.auto_awesome, size: 15, color: C.accent),
+          const SizedBox(width: 6),
+          Expanded(child: Text('Что нового', style: T.title)),
+          IconBtn(Icons.close, 'Понятно, скрыть', () => m.setSetting('seen_whats_new', whatsNewId), size: 14),
+        ]),
+        for (final line in whatsNew)
+          Padding(
+            padding: const EdgeInsets.only(top: 3, right: 6),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('•  ', style: T.small.copyWith(color: C.accent)),
+              Expanded(child: Text(line, style: T.small)),
+            ]),
+          ),
+      ]),
+    );
   }
 }
 
@@ -345,6 +392,7 @@ class _BlockCardState extends State<BlockCard> {
       _ => (Text(blockKey), null, const SizedBox.shrink()),
     };
     final summary = shut ? _summary(m) : null;
+    final still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     final win = widget.window;
     final detachBtn = win == null && hover && sc.actions.canDetach
         ? IconBtn(Icons.open_in_new, 'Открепить на рабочий стол', () => sc.actions.detachBlock(blockKey), size: 13)
@@ -371,7 +419,7 @@ class _BlockCardState extends State<BlockCard> {
               ),
             AnimatedRotation(
               turns: shut ? -0.25 : 0,
-              duration: const Duration(milliseconds: 150),
+              duration: still ? Duration.zero : const Duration(milliseconds: 200),
               child: Icon(Icons.expand_more, size: 16, color: C.muted),
             ),
             const SizedBox(width: 2),
@@ -388,11 +436,21 @@ class _BlockCardState extends State<BlockCard> {
             if (win != null) IconBtn(Icons.close_fullscreen, 'Вернуть в панель', () => sc.actions.attachBlock(blockKey), size: 13),
           ]),
         ),
+        // плавно: высота съезжает, содержимое при раскрытии проявляется (без анимации, если она отключена в Windows)
         AnimatedSize(
-          duration: const Duration(milliseconds: 160),
-          curve: Curves.easeOut,
+          duration: still ? Duration.zero : const Duration(milliseconds: 220),
+          curve: Curves.easeInOutCubic,
           alignment: Alignment.topCenter,
-          child: shut ? const SizedBox(width: double.infinity) : body,
+          child: shut
+              ? const SizedBox(width: double.infinity)
+              : still
+                  ? body
+                  : TweenAnimationBuilder<double>(
+                      tween: Tween(begin: 0, end: 1),
+                      duration: const Duration(milliseconds: 200),
+                      builder: (_, v, child) => Opacity(opacity: v, child: child),
+                      child: body,
+                    ),
         ),
       ]),
     );
