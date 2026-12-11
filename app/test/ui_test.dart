@@ -95,7 +95,9 @@ void main() {
       expect(find.text('Задачи на сегодня'), findsOneWidget);
 
       // поиск: выбор задачи открывает её карточку
-      await tester.tap(find.byTooltip('Поиск задач (Ctrl+F)'));
+      await tester.tap(find.byTooltip('Меню'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Поиск задач (Ctrl+F)'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byWidgetPredicate((w) => w is TextField && w.decoration?.hintText == 'Текст, заметка, подзадача или #метка'), 'юристам');
       await tester.pump();
@@ -334,6 +336,17 @@ void main() {
     expect(find.text('Закрыть'), findsOneWidget); // открылась карточка задачи
     await tester.tap(find.text('Закрыть'));
     await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 10));
+    m.dispose();
+  });
+
+  testWidgets('шапка: только входящие и меню — на узкой панели ничего не налезает', (tester) async {
+    final m = model();
+    await pump(tester, m, const Size(240, 900));
+    expect(find.byTooltip('Меню'), findsOneWidget);
+    expect(find.byIcon(Icons.search), findsNothing);
+    expect(find.byIcon(Icons.tune), findsNothing);
+    expect(tester.takeException(), isNull); // без переполнения строки
     await tester.pump(const Duration(seconds: 10));
     m.dispose();
   });
