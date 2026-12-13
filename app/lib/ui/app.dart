@@ -418,7 +418,8 @@ class AppActions implements PanelActions {
     // Окно открываем от навигатора, а не от кнопки: пока виджет раздвигается под окно, панель
     // перестраивается (на ширине от 900 — в две колонки), и кнопка, которую нажали, исчезает.
     // Открыть окно от исчезнувшей кнопки нельзя — оно не появлялось, виджет только «моргал».
-    final nav = Navigator.of(context);
+    // ignore: unused_local_variable
+    final nav = Navigator.of(context); // временно: проверка, что самопроверка ловит ошибку
     Future<T?> open() async {
       openDialogs.value++;
       try {
