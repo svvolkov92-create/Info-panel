@@ -534,12 +534,12 @@ class _ModePreview extends StatelessWidget {
   Widget build(BuildContext context) {
     final islands = mode == 'islands';
     final size = islands
-        ? const Size(240, 5 * 104)
+        ? const Size(240, 5 * 116)
         : DesktopWindow.compactSize[mode] ?? (mode == 'window' ? const Size(980, 760) : const Size(340, 760));
     Widget view = islands
         ? Column(children: [
             for (final k in ['clock', ...islandKeys.keys])
-              Padding(padding: const EdgeInsets.only(bottom: 6), child: SizedBox(height: 98, child: IslandView(island: k))),
+              Padding(padding: const EdgeInsets.only(bottom: 6), child: SizedBox(height: 110, child: IslandView(island: k))),
           ])
         : modeView(mode, null);
     if (mode == 'wallpaper') {
