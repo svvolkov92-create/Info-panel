@@ -458,4 +458,38 @@ void main() {
     await tester.pump(const Duration(seconds: 10));
     m.dispose();
   });
+
+  testWidgets('окна: итог дня, долгожители, год выполненного', (tester) async {
+    final m = model();
+    m.findTask('d')!['moves'] = 4;
+    await pump(tester, m, const Size(1280, 820));
+    Future<void> menu(String item) async {
+      await tester.tap(find.byTooltip('Меню'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(item).last);
+      await tester.pumpAndSettle();
+    }
+
+    await menu('Итог дня');
+    expect(find.text('Заметки дня'), findsOneWidget);
+    expect(find.text('Долгожители (1)'), findsOneWidget);
+    await tester.tap(find.text('Долгожители (1)'));
+    await tester.pumpAndSettle();
+    expect(find.text('Долгожители'), findsWidgets);
+    await tester.tap(find.widgetWithText(Btn, 'Когда-нибудь'));
+    await tester.pumpAndSettle();
+    expect(m.findTask('d')!['list'], 'someday');
+    expect(find.text('Нет задач, которые переносились 3 раза и больше.'), findsOneWidget);
+    await tester.tap(find.widgetWithText(Btn, 'Готово'));
+    await tester.pumpAndSettle();
+
+    await menu('Год выполненного');
+    expect(find.byTooltip('Предыдущий год'), findsOneWidget);
+    await tester.tap(find.byTooltip('Предыдущий год'));
+    await tester.pumpAndSettle();
+    expect(find.text('${dayOnly(now).year - 1}'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pump(const Duration(seconds: 10));
+    m.dispose();
+  });
 }

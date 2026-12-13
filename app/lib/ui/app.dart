@@ -8,6 +8,7 @@ import '../core/core.dart';
 import '../core/model.dart';
 import 'desktop.dart';
 import 'gtd.dart';
+import 'insights.dart';
 import 'blocks_proc.dart';
 import 'notes.dart';
 import 'palette.dart';
@@ -150,6 +151,7 @@ class _HomeState extends State<Home> {
         widget.actions.openMorningReview(context);
       }
       if (kind == 'weekly') widget.actions.openWeeklyReview(context);
+      if (kind == 'evening') widget.actions.openEvening(context);
     });
     sounds ??= m.notices.listen((n) {
       final sys = widget.sys;
@@ -439,6 +441,15 @@ class AppActions implements PanelActions {
 
   @override
   void openWeeklyReview(BuildContext context) => _show(context, const Size(560, 640), () => const WeeklyReview());
+
+  @override
+  void openLongLivers(BuildContext context) => _show(context, const Size(640, 560), () => const LongLiversWindow());
+
+  @override
+  void openYear(BuildContext context) => _show(context, const Size(980, 460), () => const YearWindow());
+
+  @override
+  void openEvening(BuildContext context) => _show(context, const Size(760, 560), () => const EveningWindow());
 
   @override
   void openUnload(BuildContext context) {

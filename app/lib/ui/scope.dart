@@ -33,6 +33,9 @@ abstract class PanelActions {
   void openSearch(BuildContext context);
   void openSettings(BuildContext context);
   void openWeeklyReview(BuildContext context);
+  void openLongLivers(BuildContext context);
+  void openYear(BuildContext context);
+  void openEvening(BuildContext context);
   void openUnload(BuildContext context);
   void openMorningReview(BuildContext context);
   void openTarget(String target);

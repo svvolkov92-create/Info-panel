@@ -154,6 +154,8 @@ class SettingsDialog extends StatelessWidget {
         check('Производственный календарь РФ (праздники, переносы)', 'prod_cal'),
         check('Утренний разбор незакрытых задач', 'review'),
         check('Обзор недели по пятницам после 15:00', 'weekly_review'),
+        check('Итог дня вечером', 'evening_review'),
+        if (s['evening_review'] != false) stepper('Показывать итог дня с', 'evening_hour', 14, 23, unit: ' ч'),
       ]),
       _Section('Время', 'Календари по ссылке (встречи)', 'календарь ics встречи ссылка напоминать', [
         const _IcsSection(),

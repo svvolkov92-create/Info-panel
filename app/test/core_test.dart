@@ -699,4 +699,53 @@ void main() {
       expect(stickerNote('notes'), isNull);
     });
   });
+
+  group('долгожители, год, итог дня', () {
+    test('longLivers: переносы руками и сами, по убыванию; возраст по created', () {
+      final m = makeModel(demo: {
+        'tasks': [
+          {'id': 'a', 'text': 'A', 'date': iso(today), 'moves': 1, 'carries': 2, 'created': '${iso(addDays(today, -10))} 10:00'},
+          {'id': 'b', 'text': 'B', 'date': iso(today), 'moves': 6},
+          {'id': 'c', 'text': 'C', 'date': iso(today), 'moves': 2},
+          {'id': 'd', 'text': 'D', 'date': iso(today), 'moves': 9, 'done': true},
+        ],
+      });
+      expect([for (final t in m.longLivers()) t['id']], ['b', 'a']);
+      expect(m.ageDays(m.findTask('a')!), 10);
+      expect(m.ageDays(m.findTask('b')!), isNull);
+    });
+
+    test('doneByDay и серии: сегодня без сделанного серию не рвёт', () {
+      final y = addDays(today, -1), y2 = addDays(today, -2), y4 = addDays(today, -4);
+      final m = makeModel(demo: {
+        'tasks': [
+          {'id': 'a', 'text': 'A', 'date': iso(y), 'done': true, 'done_at': iso(y)},
+          {'id': 'b', 'text': 'B', 'date': iso(y2), 'done': true, 'done_at': iso(y2)},
+          {'id': 'c', 'text': 'C', 'date': iso(y2), 'done': true, 'done_at': iso(y2)},
+          {'id': 'e', 'text': 'E', 'date': iso(y4), 'done': true, 'done_at': iso(y4)},
+          {'id': 'f', 'text': 'F', 'date': iso(today)},
+        ],
+      });
+      final (by, err) = m.doneByDay();
+      expect(err, isNull);
+      expect(by[iso(y2)], 2);
+      expect(m.streaks(by, today.year), (2, 2));
+    });
+
+    test('итог дня: раз в день, не раньше заданного часа', () async {
+      final m = makeModel(now: today.add(const Duration(hours: 19)), demo: {
+        'tasks': [
+          {'id': 'a', 'text': 'A', 'date': iso(today)},
+        ],
+      });
+      final got = <String>[];
+      final sub = m.reviews.listen(got.add);
+      m.maybeEveningReview(today.add(const Duration(hours: 17)));
+      m.maybeEveningReview(today.add(const Duration(hours: 19)));
+      m.maybeEveningReview(today.add(const Duration(hours: 20)));
+      await Future<void>.delayed(Duration.zero);
+      expect(got, ['evening']);
+      await sub.cancel();
+    });
+  });
 }

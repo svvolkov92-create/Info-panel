@@ -29,7 +29,7 @@ Json defaultSettings() => {
       'block_h': <String, dynamic>{},
       'sort': 'manual', 'filter': 'all', 'q1_limit': 5, 'day_hours': 8,
       'review': true, 'review_date': '', 'focus_mode': true, 'stats_by': 'task',
-      'weekly_review': true, 'review_week': '',
+      'weekly_review': true, 'review_week': '', 'evening_review': true, 'evening_hour': 18, 'evening_date': '',
       'click_through': false, 'ct_hint_shown': false,
       'task_font': 10, 'task_gap': 1, 'weekend_hold': true, 'card_collapsed': <String>[],
       'desktop_layer': false, 'desk_hint_shown': false, 'desk_confirmed': false,
@@ -443,6 +443,7 @@ class PanelModel extends ChangeNotifier {
         checkReminders(now);
         _checkMeetings(now);
         maybeWeeklyReview(now);
+        maybeEveningReview(now);
         if (now.minute % 30 == 0 && now.second == 0) fetchIcs();
         if (now.second == 30) mergeConflictCopies();
       }
@@ -1727,6 +1728,70 @@ class PanelModel extends ChangeNotifier {
     s['review_week'] = wk;
     save();
     _reviews.add('weekly');
+  }
+
+  /// Итог дня — раз в день, начиная с заданного часа, если сегодня было что подытожить.
+  void maybeEveningReview(DateTime now) {
+    final t0 = iso(today);
+    if (s['evening_review'] == false || s['evening_date'] == t0) return;
+    if (now.hour < ((s['evening_hour'] as num?) ?? 18).toInt()) return;
+    s['evening_date'] = t0;
+    save();
+    if (tasksFor(today).isNotEmpty) _reviews.add('evening');
+  }
+
+  /// Сколько раз задачу двигали: руками (moves) и сама с прошлых дней (carries).
+  int movedCount(Json t) => ((t['moves'] as num?) ?? 0).toInt() + ((t['carries'] as num?) ?? 0).toInt();
+
+  /// Долгожители: открытые задачи, перенесённые 3 раза и больше; чаще переносимые — первыми.
+  List<Json> longLivers() => stableSorted(
+        <Json>[for (final t in tasks) if ((t as Json)['done'] != true && movedCount(t) >= 3) t],
+        (a, b) => movedCount(b) - movedCount(a),
+      );
+
+  /// Сколько дней задача существует (по отметке создания); null, если отметки нет.
+  int? ageDays(Json t) {
+    final c = '${t['created'] ?? ''}';
+    if (c.length < 10) return null;
+    final d = DateTime.tryParse(c.substring(0, 10));
+    return d == null ? null : daysBetween(d, today);
+  }
+
+  /// Выполнено по дням (iso → число): рабочий файл и архив. Ошибку чтения архива возвращает текстом.
+  (Map<String, int>, String?) doneByDay() {
+    final out = <String, int>{};
+    void add(Object? x) {
+      if (x is! Map || x['done'] != true) return;
+      final key = '${x['done_at'] ?? x['date'] ?? ''}';
+      if (key.length == 10) out[key] = (out[key] ?? 0) + 1;
+    }
+
+    tasks.forEach(add);
+    String? err;
+    try {
+      (_arch ??= storage.readArchive()).forEach(add);
+    } catch (e) {
+      err = 'Архив не прочитался — в счёт только последние два месяца';
+    }
+    return (out, err);
+  }
+
+  /// Серии дней подряд, когда что-то закрыто: (сейчас, лучшая в году).
+  /// Сегодня без выполненного ещё не рвёт серию — день не кончился.
+  (int, int) streaks(Map<String, int> byDay, int year) {
+    var cur = 0;
+    var d = today;
+    if ((byDay[iso(d)] ?? 0) == 0) d = addDays(d, -1);
+    while ((byDay[iso(d)] ?? 0) > 0) {
+      cur++;
+      d = addDays(d, -1);
+    }
+    var best = 0, run = 0;
+    for (var x = DateTime(year); x.year == year && !x.isAfter(today); x = addDays(x, 1)) {
+      run = (byDay[iso(x)] ?? 0) > 0 ? run + 1 : 0;
+      if (run > best) best = run;
+    }
+    return (cur, best);
   }
 
   // ===================== настройки =====================

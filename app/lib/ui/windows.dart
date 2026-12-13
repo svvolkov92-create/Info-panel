@@ -162,7 +162,7 @@ class _MatrixWindowState extends State<MatrixWindow> {
               ),
               const SizedBox(width: 6),
               Expanded(child: Text(q == 'none' ? 'перетащите в нужный квадрант' : eis[q]!.$2, style: T.tiny.copyWith(color: C.faint), overflow: TextOverflow.ellipsis)),
-              Text(items.isEmpty ? '' : '${items.length}', style: T.small.copyWith(color: C.muted)),
+              Text(items.isEmpty ? '' : '${items.length}${_estSum(items)}', style: T.small.copyWith(color: C.muted)),
             ]),
             const SizedBox(height: 4),
             if (items.isEmpty) Text('пусто', style: T.small.copyWith(color: C.faint)),
@@ -188,6 +188,12 @@ class _MatrixWindowState extends State<MatrixWindow> {
   }
 }
 
+/// «· 1 ч 35 м» — сколько времени займёт квадрант по оценкам (пусто, если оценок нет).
+String _estSum(List<Json> items) {
+  final sum = items.fold<int>(0, (a, t) => a + (t['est'] is num ? (t['est'] as num).round() : 0));
+  return sum == 0 ? '' : ' · ${fmtEst(sum)}';
+}
+
 class _MatrixItem extends StatelessWidget {
   const _MatrixItem({required this.t});
   final Json t;
@@ -203,6 +209,7 @@ class _MatrixItem extends StatelessWidget {
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Container(width: 3, height: 14, margin: const EdgeInsets.only(right: 5, top: 2), color: prioColor[t['priority']] ?? Colors.transparent),
         SizedBox(width: 66, child: Text(d == m.today ? 'сегодня' : futureDateText(d, m.today), style: T.tiny.copyWith(color: C.faint))),
+        if (t['time'] is String) Padding(padding: const EdgeInsets.only(right: 5), child: Text(t['time'] as String, style: T.tiny.copyWith(color: C.muted))),
         Expanded(flex: 3, child: Text(taskLine(t), style: T.small)),
         if (badge != null)
           Flexible(child: Text(badge.$1, style: T.tiny.copyWith(color: levelColor(badge.$2)), textAlign: TextAlign.right)),
@@ -456,6 +463,15 @@ class WeeklyReview extends StatelessWidget {
         if (chronic.isNotEmpty) Text('Часто переносятся — разбить, делегировать или отказаться?', style: T.small.copyWith(color: C.warn)),
         for (final t in chronic.take(5))
           InkWell(onTap: () => sc.actions.openCard(context, t['id'] as String), child: Text('  → ${moved(t)}  ${short(t['text'] as String, 50)}', style: T.small)),
+        if (chronic.isNotEmpty)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Btn('Разобрать долгожителей (${chronic.length})', () {
+              final nav = Navigator.of(context);
+              nav.pop();
+              sc.actions.openLongLivers(nav.context);
+            }, color: C.warn),
+          ),
         const SectionLabel('Фокус'),
         Text('Помидоров: $pomos${minutes > 0 ? ', ${fmtEst(minutes)} работы' : ''}', style: T.small.copyWith(color: C.accent)),
         for (final e in tagList.take(5))
