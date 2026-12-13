@@ -11,6 +11,7 @@ import 'core/notes.dart';
 import 'ui/blocks_proc.dart';
 import 'ui/app.dart' show closeDialogs, openDialogs;
 import 'ui/desktop.dart';
+import 'ui/panel.dart' show headerSettings;
 import 'ui/system.dart';
 
 /// Самопроверка собранной программы на настоящей Windows (запускается в CI с ключом --smoke=файл):
@@ -100,7 +101,7 @@ Future<void> runSmoke(String out, PanelModel m, DesktopWindow desk, BlockWindows
       await Future<void>.delayed(const Duration(milliseconds: 600));
       final logBefore = logFile.existsSync() ? logFile.readAsStringSync().length : 0;
       final before = await windowManager.getBounds();
-      sys.onSettings?.call();
+      headerSettings?.call(); // как кнопка в шапке: её контекст пропадает, когда виджет раздвигается
       await Future<void>.delayed(const Duration(seconds: 3));
       final open1 = openDialogs.value;
       final width = (await windowManager.getBounds()).width.round();

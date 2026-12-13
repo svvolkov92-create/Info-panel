@@ -161,6 +161,11 @@ class Header extends StatelessWidget {
           ],
         ),
         IconBtn(Icons.tune, 'Настройки', () => sc.actions.openSettings(context)),
+        // самопроверка открывает настройки ровно так же — от кнопки в шапке
+        Builder(builder: (context) {
+          if (desk != null) headerSettings = () => sc.actions.openSettings(context); // не копия панели в настройках
+          return const SizedBox.shrink();
+        }),
         if (desk != null && desk!.widgetMode)
           IconBtn(Icons.close, desk!.hasTray ? 'Скрыть в трей (вернуть — щелчок по значку)' : 'Закрыть панель', desk!.close),
       ]),
@@ -262,6 +267,9 @@ String blockTitle(PanelModel m, String key) {
   final n = m.findNote(id);
   return n == null ? 'Заметка' : noteTitle(n);
 }
+
+/// Нажать «Настройки» в шапке (для самопроверки).
+VoidCallback? headerSettings;
 
 /// «через 25 мин» в пределах часа, дальше — «в 14:00».
 String nextUpWhen(DateTime at, DateTime now) {

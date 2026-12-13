@@ -415,6 +415,10 @@ class AppActions implements PanelActions {
   void attachBlock(String key) => m.attachBlock(key);
 
   Future<T?> _show<T>(BuildContext context, Size need, Widget Function() child) {
+    // Окно открываем от навигатора, а не от кнопки: пока виджет раздвигается под окно, панель
+    // перестраивается (на ширине от 900 — в две колонки), и кнопка, которую нажали, исчезает.
+    // Открыть окно от исчезнувшей кнопки нельзя — оно не появлялось, виджет только «моргал».
+    final nav = Navigator.of(context);
     Future<T?> open() async {
       openDialogs.value++;
       try {
