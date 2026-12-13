@@ -185,7 +185,7 @@ List<int?> planIntoGaps(List<int> lengths, List<(int, int)> busy, int from, int 
 }
 
 /// Выпуск для карточки «Что нового»: меняется вместе со списком изменений в panel.dart.
-const whatsNewId = '2.1';
+const whatsNewId = '2.2';
 const remindBefore = 10; // минут до задачи со временем
 const undoDepth = 50;
 const futureMaxRows = 60;

@@ -135,7 +135,7 @@ jobs:
             {"id": "f", "text": "Ответить юристу", "date": "$TODAY", "done": true, "done_at": "$TODAY"}
           ],
           "note_list": [{"id": "n1", "text": "Планёрка\nЦифры по Хабаровску — у Ольги.", "pinned": true, "created": "$TODAY 09:00", "updated": "$TODAY 09:00"}],
-          "settings": {"review": false, "weekly_review": false, "evening_review": false, "seen_whats_new": "2.1"}}
+          "settings": {"review": false, "weekly_review": false, "evening_review": false, "seen_whats_new": "2.2"}}
           JSON
             APPDATA="$(cygpath -w "$RUNNER_TEMP/view_$mode")" powershell -NoProfile -Command "
               Start-Process -FilePath '$EXE' | Out-Null; Start-Sleep -Seconds 14

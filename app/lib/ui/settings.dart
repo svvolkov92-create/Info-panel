@@ -361,16 +361,17 @@ class _SettingsFrameState extends State<_SettingsFrame> {
           Expanded(
             child: IgnorePointer(
               child: ExcludeFocus(
-                child: FittedBox(
+                // копия шириной с обычный виджет, высотой — сколько поместится в колонку
+                child: LayoutBuilder(builder: (context, c) => FittedBox(
                   alignment: Alignment.topCenter,
                   child: Container(
                     width: 340,
-                    height: 640,
+                    height: 340 * c.maxHeight / c.maxWidth,
                     decoration: BoxDecoration(border: Border.all(color: C.faint.withValues(alpha: 0.5)), borderRadius: BorderRadius.circular(10)),
                     clipBehavior: Clip.antiAlias,
                     child: const PanelView(),
                   ),
-                ),
+                )),
               ),
             ),
           ),
