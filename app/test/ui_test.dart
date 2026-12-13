@@ -81,7 +81,8 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.text(item).last);
         await tester.pumpAndSettle();
-        await tester.tap(find.byIcon(Icons.close).last);
+        expect(tester.takeException(), isNull);
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
         await tester.pumpAndSettle();
       }
 
@@ -228,7 +229,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(m.s['ui_theme'], 'ember');
     expect(C.accent, const Color(0xFFFF4700));
-    expect(find.text('Оформление'), findsOneWidget); // окно настроек осталось открытым
+    expect(find.text('Оформление'), findsWidgets); // окно настроек осталось открытым
     final dialog = tester.widget<Dialog>(find.byType(Dialog).last);
     expect(dialog.backgroundColor, const Color(0xFF0F0D0A));
     await tester.tap(find.text('Классическая'));
@@ -416,24 +417,29 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Настройки…').last);
     await tester.pumpAndSettle();
-    expect(find.text('Оформление'), findsOneWidget);
-    await tester.tap(find.text('Время').last);
+    // слева восемь блоков-тем; открыт первый — «Оформление»
+    expect(find.widgetWithText(SectionLabel, 'Тема'), findsOneWidget);
+    expect(find.text('Календари и встречи'), findsOneWidget);
+    await tester.tap(find.text('Помидор').first);
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(SectionLabel, 'Помодоро'), findsOneWidget);
-    expect(find.text('Оформление'), findsNothing);
-    final search = find.byWidgetPredicate((w) => w is TextField && w.decoration?.hintText == 'Найти настройку…');
+    expect(find.widgetWithText(SectionLabel, 'Длительности и фокус'), findsOneWidget);
+    expect(find.widgetWithText(SectionLabel, 'Тема'), findsNothing);
+    // поиск — по всем блокам, найденное под заголовками своих блоков
+    final search = find.byWidgetPredicate((w) => w is TextField && w.decoration?.hintText == 'Найти настройку во всех блоках…');
     await tester.enterText(search, 'папка');
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(SectionLabel, 'Помодоро'), findsNothing);
+    expect(find.widgetWithText(SectionLabel, 'Длительности и фокус'), findsNothing);
     expect(find.widgetWithText(SectionLabel, 'Данные'), findsOneWidget);
-    await tester.enterText(search, 'тема');
+    expect(find.text('Данные и система'), findsNWidgets(2)); // в списке слева и заголовком найденного
+    await tester.enterText(search, 'звук');
     await tester.pumpAndSettle();
-    expect(find.text('Оформление'), findsOneWidget);
+    expect(find.widgetWithText(SectionLabel, 'Звуки'), findsOneWidget);
     await tester.enterText(search, '');
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Вид').last);
+    expect(find.widgetWithText(SectionLabel, 'Длительности и фокус'), findsOneWidget); // вернулись в выбранный блок
+    await tester.tap(find.text('Оформление').first);
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.close).last);
+    await tester.tap(find.byTooltip('Закрыть (Esc)'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     await tester.pump(const Duration(seconds: 10));

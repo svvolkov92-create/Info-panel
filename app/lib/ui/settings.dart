@@ -4,6 +4,7 @@ import '../core/core.dart';
 import '../core/model.dart';
 import '../core/storage.dart';
 import 'desktop.dart';
+import 'panel.dart' show PanelView;
 import 'scope.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -63,38 +64,15 @@ class SettingsDialog extends StatelessWidget {
 
     final layer = '${s['ui_layer'] ?? 'normal'}';
     final sections = <_Section>[
-      _Section('Вид', 'Вид', 'оформление тема виджет окно лента островки неделя стикер обои слой поверх ярлыки фон акрил слюда прозрачность масштаб компактно gtd шрифт отступ метки', [
-        Text('Оформление', style: T.small),
-        const SizedBox(height: 4),
+      // ---- Оформление ----
+      _Section('look', 'Тема', 'тема цвет оформление классическая уголёк', [
         Wrap(children: [
           for (final e in palettes.entries) _ThemeChip(keyName: e.key, p: e.value, selected: C.name == e.key),
         ]),
         const SizedBox(height: 8),
-        if (isDesktop) ...[
-          Text('Как показывать панель', style: T.small),
-          const SizedBox(height: 4),
-          Wrap(children: [
-            for (final e in uiModes.entries)
-              Pill(e.value, (s['ui_mode'] ?? 'widget') == e.key, () => desk?.setMode(e.key)),
-          ]),
-          if (_modeHints[s['ui_mode'] ?? 'widget'] case final hint?) Text(hint, style: T.tiny.copyWith(color: C.muted)),
-          if (s['ui_mode'] == 'ribbon')
-            Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
-              Text('Дела без времени: ', style: T.small),
-              Pill('в свободные окна', s['ribbon_loose'] != 'pocket', () => m.setSetting('ribbon_loose', 'gaps')),
-              Pill('в карман', s['ribbon_loose'] == 'pocket', () => m.setSetting('ribbon_loose', 'pocket')),
-            ]),
-          Text('При переключении панель перезапустится. В любом виде правый щелчок открывает меню с выбором вида.', style: T.tiny.copyWith(color: C.faint)),
-          const SizedBox(height: 8),
-          Text('Где держать', style: T.small),
-          const SizedBox(height: 4),
-          Wrap(children: [
-            Pill('Под ярлыками', layer == 'desktop', () => desk?.setLayer('desktop')),
-            Pill('Под окнами', layer == 'bottom', () => desk?.setLayer('bottom')),
-            Pill('Обычно', layer == 'normal', () => desk?.setLayer('normal')),
-            Pill('Поверх всех окон', layer == 'top', () => desk?.setLayer('top')),
-          ]),
-          const SizedBox(height: 8),
+      ]),
+      if (isDesktop)
+        _Section('look', 'Фон и прозрачность', 'фон акрил слюда прозрачность непрозрачность плотность стекло', [
           Text('Фон окна', style: T.small),
           const SizedBox(height: 4),
           Wrap(children: [
@@ -114,18 +92,57 @@ class SettingsDialog extends StatelessWidget {
             Text('Под ярлыками акрил и слюда не работают — фон сплошной.', style: T.tiny.copyWith(color: C.faint))
           else
             slider('Непрозрачность', numOf('alpha', 1), 0.3, 1, 14, '${(numOf('alpha', 1) * 100).round()} %', (v) => desk?.setOpacity(v)),
-        ],
+        ]),
+      _Section('look', 'Размер и плотность', 'масштаб размер компактно отступ шрифт крупнее мельче', [
         slider('Масштаб', numOf('ui_scale', 0.85), 0.6, 1.4, 16, '${(numOf('ui_scale', 0.85) * 100).round()} %',
             (v) => m.setSetting('ui_scale', (v * 20).round() / 20)),
         check('Компактно: меньше отступов', 'ui_compact'),
-        check('Плашки меток над списком задач', 'tag_chips'),
-        check('GTD: входящие, проекты, «жду» (в окне — колонка слева)', 'gtd'),
         slider('Шрифт задач', numOf('task_font', 10), 8, 16, 8, '${numOf('task_font', 10).round()}',
             (v) => m.setSetting('task_font', v.round())),
         slider('Отступ между задачами', numOf('task_gap', 1), 0, 8, 8, '${numOf('task_gap', 1).round()} px',
             (v) => m.setSetting('task_gap', v.round())),
       ]),
-      _Section('Блоки', 'Блоки: видимость и порядок', 'блок скрыть показать порядок открепить рабочий стол ' + blockNames.values.join(' '), [
+      // ---- Вид и место на экране ----
+      if (isDesktop) ...[
+        _Section('place', 'Вид панели', 'вид виджет окно лента островки неделя стикер обои режим', [
+          Wrap(children: [
+            for (final e in uiModes.entries)
+              Pill(e.value, (s['ui_mode'] ?? 'widget') == e.key, () => desk?.setMode(e.key)),
+          ]),
+          if (_modeHints[s['ui_mode'] ?? 'widget'] case final hint?) Text(hint, style: T.tiny.copyWith(color: C.muted)),
+          if (s['ui_mode'] == 'ribbon')
+            Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
+              Text('Дела без времени: ', style: T.small),
+              Pill('в свободные окна', s['ribbon_loose'] != 'pocket', () => m.setSetting('ribbon_loose', 'gaps')),
+              Pill('в карман', s['ribbon_loose'] == 'pocket', () => m.setSetting('ribbon_loose', 'pocket')),
+            ]),
+          Text('При переключении панель перезапустится. В любом виде правый щелчок открывает меню с выбором вида.', style: T.tiny.copyWith(color: C.faint)),
+          const SizedBox(height: 8),
+        ]),
+        _Section('place', 'Где держать', 'слой поверх под окнами ярлыки сквозные щелчки клики мышь ctrl', [
+          Wrap(children: [
+            Pill('Под ярлыками', layer == 'desktop', () => desk?.setLayer('desktop')),
+            Pill('Под окнами', layer == 'bottom', () => desk?.setLayer('bottom')),
+            Pill('Обычно', layer == 'normal', () => desk?.setLayer('normal')),
+            Pill('Поверх всех окон', layer == 'top', () => desk?.setLayer('top')),
+          ]),
+          const SizedBox(height: 8),
+        InkWell(
+          onTap: () => desk?.setClickThrough(s['click_through'] != true),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 3),
+            child: Row(children: [
+              Icon(s['click_through'] == true ? Icons.check_box : Icons.check_box_outline_blank, size: 16,
+                  color: s['click_through'] == true ? C.accent : C.muted),
+              const SizedBox(width: 8),
+              Expanded(child: Text('Сквозные клики: панель не мешает щёлкать по рабочему столу, нажимать — с зажатым Ctrl', style: T.small)),
+            ]),
+          ),
+        ),
+        ]),
+      ],
+      // ---- Блоки панели ----
+      _Section('blocks', 'Блоки: видимость и порядок', 'блок скрыть показать порядок открепить рабочий стол ' + blockNames.values.join(' '), [
         for (final k in (s['order'] as List).cast<String>())
           Row(children: [
             InkWell(
@@ -143,7 +160,28 @@ class SettingsDialog extends StatelessWidget {
             IconBtn(Icons.arrow_downward, 'Ниже', () => m.moveBlock(k, 1), size: 13),
           ]),
       ]),
-      _Section('Время', 'Помодоро', 'помидор работа перерыв длинный фокус', [
+      _Section('blocks', 'Дополнительно', 'метки плашки фильтр gtd входящие проекты жду', [
+        check('Плашки меток над списком задач', 'tag_chips'),
+        check('GTD: входящие, проекты, «жду» (в окне — колонка слева)', 'gtd'),
+      ]),
+      // ---- Задачи и рабочий день ----
+      _Section('day', 'Рабочий день', 'лимит сделать сейчас рабочих часов перегруз оценки', [
+        stepper('Рабочих часов в дне', 'day_hours', 1, 24),
+        stepper('Лимит «Сделать сейчас»', 'q1_limit', 1, 50),
+      ]),
+      _Section('day', 'Переносы и праздники', 'выходные перенос производственный календарь праздники', [
+        check('В выходные задачи последнего рабочего дня не переносятся', 'weekend_hold'),
+        check('Производственный календарь РФ (праздники, переносы)', 'prod_cal'),
+      ]),
+      // ---- Разборы и итоги ----
+      _Section('reviews', 'Разборы и итоги', 'утренний разбор итог дня вечер обзор недели пятница', [
+        check('Утренний разбор незакрытых задач', 'review'),
+        check('Итог дня вечером', 'evening_review'),
+        if (s['evening_review'] != false) stepper('Показывать итог дня с', 'evening_hour', 14, 23, unit: ' ч'),
+        check('Обзор недели по пятницам после 15:00', 'weekly_review'),
+      ]),
+      // ---- Помидор ----
+      _Section('pomo', 'Длительности и фокус', 'помидор работа перерыв длинный фокус помодоро', [
         stepper('Работа', 'work', 1, 180, unit: ' мин'),
         stepper('Перерыв', 'break', 1, 60, unit: ' мин'),
         stepper('Длинный перерыв', 'long', 1, 90, unit: ' мин'),
@@ -151,41 +189,17 @@ class SettingsDialog extends StatelessWidget {
         check('Сразу начинать перерыв', 'auto_break', def: false),
         check('Режим фокуса во время работы', 'focus_mode'),
       ]),
-      _Section('Время', 'Звуки помодоро', 'звук сигнал', [
+      _Section('pomo', 'Звуки', 'звук сигнал громкость помидор', [
         for (final (kind, label) in const [('work', 'Конец работы'), ('break', 'Конец перерыва')]) _soundRow(m, kind, label),
       ]),
-      _Section('Время', 'Планирование', 'лимит сделать сейчас рабочих часов выходные производственный календарь праздники утренний разбор обзор недели', [
-        stepper('Лимит «Сделать сейчас»', 'q1_limit', 1, 50),
-        stepper('Рабочих часов в дне', 'day_hours', 1, 24),
-        check('В выходные задачи последнего рабочего дня не переносятся', 'weekend_hold'),
-        check('Производственный календарь РФ (праздники, переносы)', 'prod_cal'),
-        check('Утренний разбор незакрытых задач', 'review'),
-        check('Обзор недели по пятницам после 15:00', 'weekly_review'),
-        check('Итог дня вечером', 'evening_review'),
-        if (s['evening_review'] != false) stepper('Показывать итог дня с', 'evening_hour', 14, 23, unit: ' ч'),
-      ]),
-      _Section('Время', 'Календари по ссылке (встречи)', 'календарь ics встречи ссылка напоминать', [
+      // ---- Календари и встречи ----
+      _Section('cal', 'Календари по ссылке', 'календарь ics встречи ссылка напоминать outlook google яндекс', [
         const _IcsSection(),
         stepper('Напоминать о встрече за, мин (0 — нет)', 'ics_remind', 0, 120),
       ]),
-      if (isDesktop)
-        _Section('Система', 'Система', 'сквозные клики автозапуск windows', [
-        InkWell(
-          onTap: () => desk?.setClickThrough(s['click_through'] != true),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 3),
-            child: Row(children: [
-              Icon(s['click_through'] == true ? Icons.check_box : Icons.check_box_outline_blank, size: 16,
-                  color: s['click_through'] == true ? C.accent : C.muted),
-              const SizedBox(width: 8),
-              Expanded(child: Text('Сквозные клики: панель не мешает щёлкать по рабочему столу, нажимать — с зажатым Ctrl', style: T.small)),
-            ]),
-          ),
-        ),
-        _AutostartRow(),
-        ]),
+      // ---- Данные и система ----
       if (Storage.persistent)
-        _Section('Система', 'Данные', 'папка данные облако onedrive яндекс диск журнал ошибок архив', [
+        _Section('data', 'Данные', 'папка данные облако onedrive яндекс диск журнал ошибок архив', [
         Text('Папка: ${m.storage.dataDir}', style: T.tiny),
         if (m.storage.customDir)
           Text('Своё место окна и слой у каждого компьютера; задачи, заметки и настройки — общие.', style: T.tiny.copyWith(color: C.faint)),
@@ -226,7 +240,8 @@ class SettingsDialog extends StatelessWidget {
           m.flash('В архив: ${before - m.tasks.length}', 'ok');
         }, pad: 0),
         ]),
-      _Section('Система', 'О программе', 'версия о программе', [
+      if (isDesktop) _Section('data', 'Запуск', 'автозапуск windows запуск', [_AutostartRow()]),
+      _Section('data', 'О программе', 'версия о программе', [
         Text('Информационная панель 2.0. Данные совместимы с прежней версией.', style: T.tiny),
         Text('Сегодня ${dayLong(m.today)} ${m.today.year}', style: T.tiny.copyWith(color: C.faint)),
       ]),
@@ -243,20 +258,36 @@ const _modeHints = {
   'wallpaper': 'Часы и три дела прямо на обоях, без фона. Щелчки проходят на рабочий стол; с зажатым Ctrl — в панель.',
 };
 
-/// Раздел настроек: вкладка, заголовок и слова для поиска.
+/// Раздел настроек: в каком блоке-теме, заголовок и слова для поиска.
 class _Section {
-  const _Section(this.tab, this.title, this.words, this.body);
-  final String tab;
+  const _Section(this.topic, this.title, this.words, this.body);
+  final String topic;
   final String title;
   final String words;
   final List<Widget> body;
 
-  bool matches(String q) => '$title $words'.toLowerCase().contains(q);
+  bool matches(String q) => '${_topicOf(topic).$2} $title $words'.toLowerCase().contains(q);
 }
 
-const _tabs = ['Вид', 'Блоки', 'Время', 'Система'];
+/// Восемь блоков-тем: всё, что можно настроить, разложено по ним.
+/// (ключ, название, подпись, значок, номер цвета из палитры меток, видно ли изменение на панели)
+const _topics = [
+  ('look', 'Оформление', 'тема, фон, размер', Icons.palette_outlined, 0, true),
+  ('place', 'Вид и место на экране', 'как и где стоит панель', Icons.desktop_windows_outlined, 4, true),
+  ('blocks', 'Блоки панели', 'что показывать и в каком порядке', Icons.dashboard_outlined, 3, true),
+  ('day', 'Задачи и рабочий день', 'сколько успеть, переносы', Icons.task_alt, 1, true),
+  ('reviews', 'Разборы и итоги', 'утро, вечер, неделя', Icons.wb_sunny_outlined, 2, false),
+  ('pomo', 'Помидор', 'длительности, звуки, фокус', Icons.timer_outlined, 6, true),
+  ('cal', 'Календари и встречи', 'встречи по ссылке, напоминания', Icons.calendar_month_outlined, 7, false),
+  ('data', 'Данные и система', 'где хранится, запуск, журнал', Icons.storage_outlined, 5, false),
+];
 
-/// Окно настроек: вкладки сверху и поиск по всем разделам.
+(String, String, String, IconData, int, bool) _topicOf(String id) => _topics.firstWhere((t) => t.$1 == id);
+
+Color _topicColor(int i) => C.tags[i % C.tags.length];
+
+/// Окно настроек: слева блоки-темы, посередине настройки выбранного блока, справа — живая панель.
+/// Поиск сверху ищет по всем блокам и показывает найденное с заголовками блоков.
 class _SettingsFrame extends StatefulWidget {
   const _SettingsFrame({required this.sections});
   final List<_Section> sections;
@@ -266,8 +297,8 @@ class _SettingsFrame extends StatefulWidget {
 }
 
 class _SettingsFrameState extends State<_SettingsFrame> {
-  static String _lastTab = _tabs.first; // окно открывается на той вкладке, где его закрыли
-  String tab = _lastTab;
+  static String _lastTopic = _topics.first.$1; // окно открывается на том блоке, где его закрыли
+  String topic = _lastTopic;
   final query = TextEditingController();
 
   @override
@@ -276,65 +307,147 @@ class _SettingsFrameState extends State<_SettingsFrame> {
     super.dispose();
   }
 
+  void _pick(String id) => setState(() {
+        topic = _lastTopic = id;
+        query.clear();
+      });
+
+  Widget _topicHeader((String, String, String, IconData, int, bool) t) => Padding(
+        padding: const EdgeInsets.only(top: 6, bottom: 2),
+        child: Row(children: [
+          Container(
+            width: 28,
+            height: 28,
+            decoration: BoxDecoration(color: _topicColor(t.$5).withValues(alpha: 0.15), borderRadius: BorderRadius.circular(8)),
+            child: Icon(t.$4, size: 16, color: _topicColor(t.$5)),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(t.$2, style: T.title.copyWith(fontSize: 15)),
+              Text(t.$3, style: T.tiny),
+            ]),
+          ),
+        ]),
+      );
+
+  Widget _nav(bool searching, {required bool row}) {
+    Widget item((String, String, String, IconData, int, bool) t) {
+      final on = !searching && t.$1 == topic;
+      return InkWell(
+        onTap: () => _pick(t.$1),
+        borderRadius: BorderRadius.circular(8),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+          decoration: BoxDecoration(color: on ? C.selected : null, borderRadius: BorderRadius.circular(8)),
+          child: Row(mainAxisSize: row ? MainAxisSize.min : MainAxisSize.max, children: [
+            Icon(t.$4, size: 16, color: _topicColor(t.$5)),
+            const SizedBox(width: 8),
+            if (row) Text(t.$2, style: T.small.copyWith(color: on ? C.fg : C.muted)) else Expanded(child: Text(t.$2, style: T.small.copyWith(color: on ? C.fg : C.muted))),
+          ]),
+        ),
+      );
+    }
+
+    final present = [for (final t in _topics) if (widget.sections.any((s) => s.topic == t.$1)) t];
+    return row ? Wrap(spacing: 2, runSpacing: 2, children: [for (final t in present) item(t)]) : Column(children: [for (final t in present) item(t)]);
+  }
+
+  /// Уменьшенная настоящая панель: меняется сразу вместе с настройками.
+  Widget _preview(bool affects) => Container(
+        padding: const EdgeInsets.all(12),
+        color: C.window,
+        child: Column(children: [
+          Expanded(
+            child: IgnorePointer(
+              child: ExcludeFocus(
+                child: FittedBox(
+                  alignment: Alignment.topCenter,
+                  child: Container(
+                    width: 340,
+                    height: 640,
+                    decoration: BoxDecoration(border: Border.all(color: C.faint.withValues(alpha: 0.5)), borderRadius: BorderRadius.circular(10)),
+                    clipBehavior: Clip.antiAlias,
+                    child: const PanelView(),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(affects ? 'так панель выглядит сейчас — меняется сразу' : 'этот блок на вид панели не влияет',
+              style: T.tiny.copyWith(color: C.faint), textAlign: TextAlign.center),
+        ]),
+      );
+
   @override
   Widget build(BuildContext context) {
     final q = query.text.trim().toLowerCase();
-    final shown = [
-      for (final sec in widget.sections)
-        if (q.isEmpty ? sec.tab == tab : sec.matches(q)) sec,
+    final searching = q.isNotEmpty;
+    final cur = _topicOf(topic);
+    final shown = [for (final sec in widget.sections) if (searching ? sec.matches(q) : sec.topic == topic) sec];
+    final body = <Widget>[
+      if (!searching) _topicHeader(cur),
+      if (searching && shown.isEmpty)
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 20),
+          child: Text('Ничего не нашлось. Попробуйте другое слово: «тема», «звук», «папка».', style: T.small.copyWith(color: C.muted)),
+        ),
+      for (var i = 0; i < shown.length; i++) ...[
+        // в поиске найденное разложено под заголовками своих блоков
+        if (searching && (i == 0 || shown[i - 1].topic != shown[i].topic)) _topicHeader(_topicOf(shown[i].topic)),
+        SectionLabel(shown[i].title),
+        ...shown[i].body,
+      ],
     ];
+    final content = Scrollbar(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: body),
+      ),
+    );
     return Dialog(
       backgroundColor: C.bg,
       insetPadding: const EdgeInsets.all(10),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 460, maxHeight: 780, minHeight: 420),
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 8, 0),
-            child: Row(children: [
-              Expanded(child: Text('Настройки', style: T.title.copyWith(fontSize: 16))),
-              IconBtn(Icons.close, 'Закрыть (Esc)', () => Navigator.pop(context)),
-            ]),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 6, 16, 4),
-            child: Field(
-              controller: query,
-              hint: 'Найти настройку…',
-              clearOnSubmit: false,
-              onChanged: (_) => setState(() {}),
-              suffix: q.isEmpty ? null : IconBtn(Icons.close, 'Очистить', () => setState(query.clear), size: 14),
-            ),
-          ),
-          if (q.isEmpty)
+        constraints: const BoxConstraints(maxWidth: 940, maxHeight: 780, minHeight: 460),
+        child: LayoutBuilder(builder: (context, c) {
+          final wide = c.maxWidth >= 620, preview = c.maxWidth >= 820;
+          return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Wrap(children: [
-                for (final t in _tabs)
-                  if (widget.sections.any((sec) => sec.tab == t))
-                    Pill(t, tab == t, () => setState(() => tab = _lastTab = t)),
+              padding: const EdgeInsets.fromLTRB(16, 10, 8, 6),
+              child: Row(children: [
+                Text('Настройки', style: T.title.copyWith(fontSize: 16)),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Field(
+                    controller: query,
+                    hint: 'Найти настройку во всех блоках…',
+                    clearOnSubmit: false,
+                    onChanged: (_) => setState(() {}),
+                    suffix: q.isEmpty ? null : IconBtn(Icons.close, 'Очистить', () => setState(query.clear), size: 14),
+                  ),
+                ),
+                IconBtn(Icons.close, 'Закрыть (Esc)', () => Navigator.pop(context)),
               ]),
             ),
-          Flexible(
-            child: Scrollbar(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  if (shown.isEmpty)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 20),
-                      child: Text('Ничего не нашлось. Попробуйте другое слово: «тема», «звук», «папка».',
-                          style: T.small.copyWith(color: C.muted)),
-                    ),
-                  for (final sec in shown) ...[
-                    SectionLabel(sec.title),
-                    ...sec.body,
-                  ],
-                ]),
-              ),
+            Divider(height: 1, color: C.faint.withValues(alpha: 0.4)),
+            if (!wide) Padding(padding: const EdgeInsets.fromLTRB(10, 6, 10, 0), child: _nav(searching, row: true)),
+            Flexible(
+              child: wide
+                  ? Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      SizedBox(width: 210, child: SingleChildScrollView(padding: const EdgeInsets.all(8), child: _nav(searching, row: false))),
+                      VerticalDivider(width: 1, color: C.faint.withValues(alpha: 0.4)),
+                      Expanded(child: content),
+                      if (preview) ...[
+                        VerticalDivider(width: 1, color: C.faint.withValues(alpha: 0.4)),
+                        SizedBox(width: 250, child: _preview(searching || cur.$6)),
+                      ],
+                    ])
+                  : content,
             ),
-          ),
-        ]),
+          ]);
+        }),
       ),
     );
   }

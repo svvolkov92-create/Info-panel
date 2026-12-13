@@ -443,7 +443,7 @@ class AppActions implements PanelActions {
   void openSearch(BuildContext context) => _show(context, const Size(540, 620), () => const SearchWindow());
 
   @override
-  void openSettings(BuildContext context) => _show(context, const Size(460, 720), () => SettingsDialog(desk: desk));
+  void openSettings(BuildContext context) => _show(context, const Size(940, 720), () => SettingsDialog(desk: desk));
 
   @override
   void openWeeklyReview(BuildContext context) => _show(context, const Size(560, 640), () => const WeeklyReview());
