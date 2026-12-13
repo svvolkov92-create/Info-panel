@@ -9,7 +9,7 @@ import 'core/core.dart';
 import 'core/model.dart';
 import 'core/notes.dart';
 import 'ui/blocks_proc.dart';
-import 'ui/app.dart' show openDialogs;
+import 'ui/app.dart' show closeDialogs, openDialogs;
 import 'ui/desktop.dart';
 import 'ui/system.dart';
 
@@ -92,19 +92,28 @@ Future<void> runSmoke(String out, PanelModel m, DesktopWindow desk, BlockWindows
       step('окно блока закрылось с кодом $code');
       await Future<void>.delayed(const Duration(seconds: 1));
     }
-    // настройки из виджета: окно должно открыться и остаться открытым
+    // настройки из виджета: окно должно открыться и остаться открытым — при разных масштабах и слоях
     final logFile = File(m.storage.logPath);
-    final logBefore = logFile.existsSync() ? logFile.readAsStringSync().length : 0;
-    final before = await windowManager.getBounds();
-    sys.onSettings?.call();
-    await Future<void>.delayed(const Duration(seconds: 3));
-    r['settings_open'] = openDialogs.value;
-    r['settings_width'] = (await windowManager.getBounds()).width.round();
-    await Future<void>.delayed(const Duration(seconds: 3));
-    r['settings_still_open'] = openDialogs.value;
-    final logNow = logFile.existsSync() ? logFile.readAsStringSync() : '';
-    r['settings_log'] = logNow.length > logBefore ? logNow.substring(logBefore) : '';
-    step('настройки: открыто ${r['settings_open']}, через 6 с ${r['settings_still_open']}, ширина ${before.width.round()} → ${r['settings_width']}');
+    for (final (name, scale, layer) in const [('s85', 0.85, 'normal'), ('s100', 1.0, 'normal'), ('s100b', 1.0, 'bottom'), ('s120', 1.2, 'top')]) {
+      m.setSetting('ui_scale', scale);
+      await desk.setLayer(layer);
+      await Future<void>.delayed(const Duration(milliseconds: 600));
+      final logBefore = logFile.existsSync() ? logFile.readAsStringSync().length : 0;
+      final before = await windowManager.getBounds();
+      sys.onSettings?.call();
+      await Future<void>.delayed(const Duration(seconds: 3));
+      final open1 = openDialogs.value;
+      final width = (await windowManager.getBounds()).width.round();
+      await Future<void>.delayed(const Duration(seconds: 2));
+      final open2 = openDialogs.value;
+      final logNow = logFile.existsSync() ? logFile.readAsStringSync() : '';
+      r['settings_$name'] = {'open': open1, 'still': open2, 'width': '${before.width.round()} -> $width',
+        'log': logNow.length > logBefore ? logNow.substring(logBefore) : ''};
+      step('настройки $name: ${r['settings_$name']}');
+      closeDialogs?.call();
+      await Future<void>.delayed(const Duration(seconds: 2));
+    }
+    r['settings_ok'] = ['s85', 's100', 's100b', 's120'].every((k) => (r['settings_$k'] as Map)['open'] == 1 && (r['settings_$k'] as Map)['still'] == 1);
   } catch (e, st) {
     r['error'] = '$e\n$st';
   }

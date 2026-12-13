@@ -168,6 +168,9 @@ class _HomeState extends State<Home> {
     widget.sys?.onSettings = () {
       if (mounted) widget.actions.openSettings(context);
     };
+    closeDialogs = () {
+      if (mounted) Navigator.of(context).popUntil((r) => r.isFirst);
+    };
     widget.sys?.onNewTask = () {
       if (!mounted) return;
       inputDialog(context, 'Новая задача', 'Как в поле ввода: «завтра 15:00 отчёт ~2ч #работа».', [('Задача', '')], (v) {
@@ -381,6 +384,9 @@ class _HomeState extends State<Home> {
 /// Окна и диалоги. У виджета на время окна площадь раздвигается (DesktopWindow.withRoom).
 /// Сколько окон (диалогов) открыто сейчас — для самопроверки.
 final openDialogs = ValueNotifier<int>(0);
+
+/// Закрыть все открытые окна (самопроверка).
+VoidCallback? closeDialogs;
 
 class AppActions implements PanelActions {
   AppActions(this.m, this.desk, [this.multi]);
