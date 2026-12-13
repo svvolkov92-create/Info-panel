@@ -116,6 +116,37 @@ jobs:
           PY
           done
           exit $fail
+      - name: Screenshots of panel views
+        continue-on-error: true
+        run: |
+          EXE="$(cygpath -w ./build/windows/x64/runner/Release/DesktopPanel.exe)"
+          mkdir -p ../wlog/shots
+          TODAY=$(powershell -NoProfile -Command "Get-Date -Format yyyy-MM-dd" | tr -d '\r')
+          for mode in widget ribbon islands week sticker wallpaper; do
+            D="$RUNNER_TEMP/view_$mode/DesktopPanel"; mkdir -p "$D"
+            echo "{\"ui_mode\": \"$mode\"}" > "$D/local.json"
+            cat > "$D/data.json" <<JSON
+          {"tasks": [
+            {"id": "a", "text": "Квартальный отчёт", "date": "$TODAY", "time": "12:00", "est": 180, "tags": ["работа"], "done": false},
+            {"id": "b", "text": "Созвон с подрядчиком", "date": "$TODAY", "time": "14:00", "est": 30, "tags": ["работа"], "done": false},
+            {"id": "c", "text": "Купить билеты в Казань", "date": "$TODAY", "est": 20, "tags": ["семья"], "done": false},
+            {"id": "d", "text": "Позвонить маме", "date": "$TODAY", "est": 15, "tags": ["семья"], "done": false},
+            {"id": "e", "text": "Забрать посылку", "date": "$TODAY", "tags": ["дом"], "done": false},
+            {"id": "f", "text": "Ответить юристу", "date": "$TODAY", "done": true, "done_at": "$TODAY"}
+          ],
+          "note_list": [{"id": "n1", "text": "Планёрка\nЦифры по Хабаровску — у Ольги.", "pinned": true, "created": "$TODAY 09:00", "updated": "$TODAY 09:00"}],
+          "settings": {"review": false, "weekly_review": false, "evening_review": false, "seen_whats_new": "2.1"}}
+          JSON
+            APPDATA="$(cygpath -w "$RUNNER_TEMP/view_$mode")" powershell -NoProfile -Command "
+              Start-Process -FilePath '$EXE' | Out-Null; Start-Sleep -Seconds 9
+              Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+              \$b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+              \$img = New-Object System.Drawing.Bitmap \$b.Width, \$b.Height
+              \$g = [System.Drawing.Graphics]::FromImage(\$img); \$g.CopyFromScreen(\$b.Location, [System.Drawing.Point]::Empty, \$b.Size)
+              \$img.Save('$(cygpath -w ../wlog/shots)\\$mode.png'); Get-Process DesktopPanel -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep -Seconds 2"
+            echo "view $mode: $(ls ../wlog/shots/$mode.png 2>/dev/null || echo 'no shot')"
+            cat "$D/error.log" 2>/dev/null | tail -5 || true
+          done
       - name: Installer
         shell: pwsh
         run: |
