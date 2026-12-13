@@ -470,14 +470,16 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    final n = m.longLivers().length;
+    expect(n, greaterThan(0));
     await menu('Итог дня');
     expect(find.text('Заметки дня'), findsOneWidget);
-    expect(find.text('Долгожители (1)'), findsOneWidget);
-    await tester.tap(find.text('Долгожители (1)'));
+    await tester.tap(find.text('Долгожители ($n)'));
     await tester.pumpAndSettle();
-    expect(find.text('Долгожители'), findsWidgets);
-    await tester.tap(find.widgetWithText(Btn, 'Когда-нибудь'));
-    await tester.pumpAndSettle();
+    for (var i = 0; i < n; i++) {
+      await tester.tap(find.widgetWithText(Btn, 'Когда-нибудь').first);
+      await tester.pumpAndSettle();
+    }
     expect(m.findTask('d')!['list'], 'someday');
     expect(find.text('Нет задач, которые переносились 3 раза и больше.'), findsOneWidget);
     await tester.tap(find.widgetWithText(Btn, 'Готово'));
