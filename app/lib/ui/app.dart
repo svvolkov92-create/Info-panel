@@ -9,6 +9,7 @@ import '../core/model.dart';
 import 'desktop.dart';
 import 'gtd.dart';
 import 'insights.dart';
+import 'modes.dart';
 import 'blocks_proc.dart';
 import 'notes.dart';
 import 'palette.dart';
@@ -354,6 +355,9 @@ class _HomeState extends State<Home> {
     return null;
   }
 
+  /// Вид панели: на ПК — как выбрано в настройках (меняется с перезапуском), в браузере и тестах — из данных.
+  String get _mode => widget.desk?.mode ?? '${Scope.of(context).m.s['ui_mode'] ?? 'widget'}';
+
   @override
   Widget build(BuildContext context) {
     final desk = widget.desk;
@@ -361,9 +365,9 @@ class _HomeState extends State<Home> {
       autofocus: true,
       onKeyEvent: _onKey,
       child: Scaffold(
-        backgroundColor: C.window,
+        backgroundColor: _mode == 'wallpaper' ? Colors.transparent : C.window,
         body: Stack(children: [
-          Positioned.fill(child: desk != null && desk.isBlock ? BlockWindowView(desk: desk) : PanelView(desk: desk)),
+          Positioned.fill(child: desk != null && desk.isBlock ? BlockWindowView(desk: desk) : modeView(_mode, desk)),
           if (desk != null && desk.widgetMode) Positioned.fill(child: ResizeGrips(desk: desk)),
           Positioned.fill(child: Toasts(onOpen: (id) => widget.actions.openCard(context, id))),
         ]),

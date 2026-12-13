@@ -750,4 +750,29 @@ void main() {
       await sub.cancel();
     });
   });
+
+  group('виды панели', () {
+    test('planIntoGaps: в первое свободное окно после «сейчас», без оценки и не влезшее — null', () {
+      // занято 12:00–15:00 и 15:30–16:30, сейчас 11:28 → считаем с 11:30
+      final r = planIntoGaps([20, 15, 0, 300], [(720, 900), (930, 990)], 688, 1260);
+      expect(r, [690, 900, null, null]); // 11:30 до отчёта; 15:00 между отчётом и встречей; без оценки; 5 ч не влезает
+      expect(planIntoGaps([30, 30], [], 600, 1260), [600, 630]);
+      expect(hmMinutes('09:30'), 570);
+      expect(hmMinutes('весь день'), isNull);
+    });
+
+    test('островки: включить — окна стопкой, выключить — убрать все', () {
+      final m = makeModel();
+      m.setIslands(true, left: 100, top: 200);
+      expect(islandKeys.keys.every(m.isDetached), isTrue);
+      expect((m.detached['isl:next'] as Map)['b'], [100, 200, 240.0, 84.0]);
+      expect(((m.detached['isl:count'] as Map)['b'] as List)[1], 294); // 200 + 84 + 10
+      m.attachBlock('isl:pomo');
+      m.setIslands(true, left: 0, top: 0); // «вернуть убранные»: остальные остаются на своих местах
+      expect((m.detached['isl:next'] as Map)['b'], [100, 200, 240.0, 84.0]);
+      expect(m.isDetached('isl:pomo'), isTrue);
+      m.setIslands(false);
+      expect(islandKeys.keys.any(m.isDetached), isFalse);
+    });
+  });
 }

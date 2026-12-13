@@ -10,6 +10,7 @@ import '../core/notes.dart';
 import 'blocks.dart';
 import 'desktop.dart';
 import 'gtd.dart';
+import 'modes.dart';
 import 'notes.dart';
 import 'scope.dart';
 import 'tasks_block.dart';
@@ -257,6 +258,7 @@ class WhatsNewCard extends StatelessWidget {
 
 /// Название окна блока; у стикера — заголовок заметки.
 String blockTitle(PanelModel m, String key) {
+  if (islandKeys[key] case final name?) return name;
   final id = stickerNote(key);
   if (id == null) return blockNames[key] ?? key;
   final n = m.findNote(id);
@@ -343,6 +345,7 @@ class BlockWindowView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (desk.blockKey!.startsWith('isl:')) return IslandView(island: desk.blockKey!, desk: desk);
     final full = Scrollbar(
       child: ListView(
         padding: const EdgeInsets.all(4),

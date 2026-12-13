@@ -1191,7 +1191,8 @@ class PanelModel extends ChangeNotifier {
 
   /// Настройки, которые принадлежат компьютеру, а не данным: при общей (облачной) папке у каждого ПК свои.
   static const localKeys = ['ui_bounds', 'ui_bounds_window', 'detached', 'ui_mode', 'ui_layer', 'alpha', 'ui_scale',
-    'click_through', 'ui_backdrop', 'ui_glass'];
+    'click_through', 'ui_backdrop', 'ui_glass', 'ui_bounds_ribbon', 'ui_bounds_islands', 'ui_bounds_week', 'ui_bounds_sticker',
+    'ui_bounds_wallpaper'];
 
   void flushSave() {
     final pending = _saveTimer != null;
@@ -1738,6 +1739,25 @@ class PanelModel extends ChangeNotifier {
     s['evening_date'] = t0;
     save();
     if (tasksFor(today).isNotEmpty) _reviews.add('evening');
+  }
+
+  /// Островки на рабочем столе: включить — каждому окно стопкой под главным, выключить — убрать все.
+  void setIslands(bool on, {double left = 1500, double top = 150}) {
+    if (!on) {
+      for (final k in islandKeys.keys) {
+        detached.remove(k);
+      }
+    } else {
+      var y = top;
+      for (final k in islandKeys.keys) {
+        if (detached[k] is Map) continue;
+        final h = k == 'isl:note' ? 110.0 : 84.0;
+        detached[k] = {'b': [left, y, 240.0, h]};
+        y += h + 10;
+      }
+    }
+    flushSave();
+    notifyListeners();
   }
 
   /// Сколько раз задачу двигали: руками (moves) и сама с прошлых дней (carries).

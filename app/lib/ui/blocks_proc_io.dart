@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/widgets.dart';
 import 'package:window_manager/window_manager.dart' show windowManager;
 
+import '../core/core.dart';
 import '../core/model.dart';
 import '../core/notes.dart';
 import '../core/storage.dart';
@@ -71,7 +72,11 @@ class BlockWindows {
   }
 
   void _reconcile() {
-    final want = {for (final k in m.detached.keys) if (blockOrder.contains(k) || _liveSticker(k)) k};
+    final islands = m.s['ui_mode'] == 'islands';
+    final want = {
+      for (final k in m.detached.keys)
+        if (blockOrder.contains(k) || _liveSticker(k) || (islands && islandKeys.containsKey(k))) k,
+    };
     for (final k in want) {
       if (!_procs.containsKey(k) && !_starting.contains(k)) _launch(k);
     }

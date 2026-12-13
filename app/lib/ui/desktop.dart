@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:screen_retriever/screen_retriever.dart';
 import 'package:window_manager/window_manager.dart';
 
+import '../core/core.dart';
 import '../core/model.dart';
 import '../core/storage.dart';
 import 'backdrop.dart';
@@ -26,7 +27,18 @@ class DesktopWindow with WindowListener {
   bool get isBlock => blockKey != null;
 
   bool get widgetMode => isBlock || m.s['ui_mode'] != 'window';
-  String get _boundsKey => widgetMode ? 'ui_bounds' : 'ui_bounds_window';
+
+  /// Вид панели (uiModes); у окна блока — 'block'.
+  String get mode => isBlock ? 'block' : (uiModes.containsKey(m.s['ui_mode']) ? '${m.s['ui_mode']}' : 'widget');
+
+  /// Компактные виды: лента, островки, неделя, стикер, обои — у каждого свой размер окна.
+  bool get compact => const {'ribbon', 'islands', 'week', 'sticker', 'wallpaper'}.contains(mode);
+
+  String get _boundsKey => switch (mode) { 'window' => 'ui_bounds_window', 'widget' || 'block' => 'ui_bounds', final x => 'ui_bounds_$x' };
+
+  static const _compactSize = {
+    'ribbon': Size(150, 760), 'islands': Size(240, 110), 'week': Size(330, 430), 'sticker': Size(270, 330), 'wallpaper': Size(460, 340),
+  };
 
   List? get _storedBounds {
     final d = isBlock ? m.detached[blockKey] : null;
@@ -53,8 +65,8 @@ class DesktopWindow with WindowListener {
     await initBackdrop();
     final widget = widgetMode;
     final options = WindowOptions(
-      size: isBlock ? const Size(320, 380) : (widget ? const Size(340, 860) : const Size(980, 760)),
-      minimumSize: isBlock ? const Size(30, 30) : const Size(240, 240),
+      size: isBlock ? const Size(320, 380) : (_compactSize[mode] ?? (widget ? const Size(340, 860) : const Size(980, 760))),
+      minimumSize: isBlock ? const Size(30, 30) : (compact ? const Size(140, 80) : const Size(240, 240)),
       skipTaskbar: widget,
       titleBarStyle: widget ? TitleBarStyle.hidden : TitleBarStyle.normal,
       backgroundColor: backdropActive ? Colors.transparent : C.bg,
@@ -70,7 +82,11 @@ class DesktopWindow with WindowListener {
     });
     windowManager.addListener(this);
     await windowManager.setPreventClose(true);
-    if (m.s['click_through'] == true && !isBlock) await setClickThrough(true);
+    if (mode == 'wallpaper') {
+      await _passThrough(true); // на обоях щелчки идут на рабочий стол; с Ctrl — в панель
+    } else if (m.s['click_through'] == true && !isBlock) {
+      await setClickThrough(true);
+    }
     if (isBlock && _det?['capsule'] == true) {
       capsule.value = true;
       await windowManager.setResizable(false);
@@ -128,6 +144,10 @@ class DesktopWindow with WindowListener {
   /// Сквозные клики: щелчки проходят сквозь панель на рабочий стол; с зажатым Ctrl панель снова кликабельна.
   Future<void> setClickThrough(bool on) async {
     m.setSetting('click_through', on);
+    await _passThrough(on);
+  }
+
+  Future<void> _passThrough(bool on) async {
     _ctPoll?.cancel();
     if (!on) {
       _ctIgnoring = false;
@@ -135,7 +155,7 @@ class DesktopWindow with WindowListener {
       return;
     }
     _ctPoll = Timer.periodic(const Duration(milliseconds: 120), (_) async {
-      final ignore = !m.storage.ctrlPressed();
+      final ignore = !m.storage.ctrlPressed() && _room == 0; // открыто окно (настройки, карточка) — щелчки нужны ему
       if (ignore != _ctIgnoring) {
         _ctIgnoring = ignore;
         await windowManager.setIgnoreMouseEvents(ignore);
@@ -148,10 +168,17 @@ class DesktopWindow with WindowListener {
     if (b is List && b.length == 4 && b.every((x) => x is num)) {
       final r = Rect.fromLTWH((b[0] as num).toDouble(), (b[1] as num).toDouble(), (b[2] as num).toDouble(), (b[3] as num).toDouble());
       // окно, ушедшее за пределы экранов (отключили монитор), возвращаем на место
-      if (r.left > -10000 && r.top > -10000 && r.left < 20000 && r.top < 20000 && r.width >= 200 && r.height >= 200) {
+      final min = compact || isBlock ? 60.0 : 200.0;
+      if (r.left > -10000 && r.top > -10000 && r.left < 20000 && r.top < 20000 && r.width >= min && r.height >= min) {
         await windowManager.setBounds(r);
         return;
       }
+    }
+    if (mode == 'ribbon') {
+      // лента впервые: во всю высоту у правого края экрана
+      final screen = await _screenOf((await windowManager.getBounds()).center);
+      await windowManager.setBounds(Rect.fromLTWH(screen.right - 156, screen.top + 6, 150, screen.height - 12));
+      return;
     }
     await windowManager.setAlignment(widgetMode ? Alignment.topRight : Alignment.center);
   }
@@ -189,7 +216,7 @@ class DesktopWindow with WindowListener {
       if (backdropActive) await applyBackdrop();
       return;
     }
-    await windowManager.setOpacity(backdropActive ? 1 : ((m.s['alpha'] as num?) ?? 1).toDouble().clamp(0.3, 1.0));
+    await windowManager.setOpacity(backdropActive || mode == 'wallpaper' ? 1 : ((m.s['alpha'] as num?) ?? 1).toDouble().clamp(0.3, 1.0));
     await applyBackdrop();
   }
 
@@ -207,6 +234,13 @@ class DesktopWindow with WindowListener {
 
   Future<void> applyBackdrop() async {
     try {
+      if (mode == 'wallpaper') {
+        // на обоях фона нет совсем: виден только текст
+        await windowManager.setBackgroundColor(Colors.transparent);
+        await setBackdrop('transparent', tint: Colors.transparent, dark: true);
+        if (!embedded) m.storage.setCaptionButtons(false);
+        return;
+      }
       final on = backdropActive;
       await windowManager.setBackgroundColor(on ? Colors.transparent : C.bg);
       await setBackdrop(on ? '${m.s['ui_backdrop']}' : 'none', tint: C.bg.withValues(alpha: 0.15), dark: true);
@@ -261,9 +295,54 @@ class DesktopWindow with WindowListener {
   Future<void> setMode(String mode) async {
     if (m.s['ui_mode'] == mode) return;
     await _saveBounds();
+    final b = await windowManager.getBounds();
+    if (this.mode == 'islands') m.setIslands(false);
+    if (mode == 'islands') {
+      // островки встают столбиком у того же края, где была панель
+      final screen = await _screenOf(b.center);
+      final left = (b.center.dx > screen.center.dx ? screen.right - 256 : screen.left + 16).roundToDouble();
+      m.s['ui_bounds_islands'] ??= [left, screen.top + 16, 240.0, 110.0];
+      final ib = m.s['ui_bounds_islands'] as List;
+      m.setIslands(true, left: (ib[0] as num).toDouble(), top: (ib[1] as num).toDouble() + (ib[3] as num).toDouble() + 10);
+    }
     m.setSetting('ui_mode', mode);
     await restart();
   }
+
+  // ===================== лента у края: раскрывается в обычную панель =====================
+  final ribbonOpen = ValueNotifier<bool>(false);
+  Rect? _ribbonRect;
+  Timer? _ribbonTimer;
+
+  /// Раскрыть ленту в панель (влево от неё) или свернуть обратно.
+  Future<void> openRibbon(bool open) async {
+    _ribbonTimer?.cancel();
+    if (open == ribbonOpen.value || mode != 'ribbon') return;
+    if (open) {
+      final r = _ribbonRect = await windowManager.getBounds();
+      ribbonOpen.value = true;
+      final screen = await _screenOf(r.center);
+      final w = 360.0;
+      final left = r.right - w < screen.left ? r.left : r.right - w;
+      await windowManager.setBounds(Rect.fromLTWH(left, r.top, w, r.height));
+    } else {
+      ribbonOpen.value = false;
+      final r = _ribbonRect;
+      if (r != null) await windowManager.setBounds(r);
+    }
+  }
+
+  /// Мышь ушла из раскрытой ленты — свернуть через мгновение (если не печатают и не открыто окно).
+  void leaveRibbon() {
+    _ribbonTimer?.cancel();
+    if (!ribbonOpen.value) return;
+    _ribbonTimer = Timer(const Duration(milliseconds: 900), () {
+      final typing = FocusManager.instance.primaryFocus?.context?.widget is EditableText;
+      if (_room == 0 && !typing) openRibbon(false);
+    });
+  }
+
+  void enterRibbon() => _ribbonTimer?.cancel();
 
   Future<void> restart() async {
     m.flushSave();
@@ -273,7 +352,7 @@ class DesktopWindow with WindowListener {
   }
 
   Future<void> _saveBounds() async {
-    if (_room > 0 || capsule.value) return;
+    if (_room > 0 || capsule.value || ribbonOpen.value) return;
     final r = await windowManager.getBounds();
     final b = [r.left.roundToDouble(), r.top.roundToDouble(), r.width.roundToDouble(), r.height.roundToDouble()];
     if (isBlock) {

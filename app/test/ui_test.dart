@@ -494,4 +494,43 @@ void main() {
     await tester.pump(const Duration(seconds: 10));
     m.dispose();
   });
+
+  for (final (mode, size) in const [
+    ('ribbon', Size(150, 760)),
+    ('islands', Size(240, 110)),
+    ('week', Size(330, 430)),
+    ('sticker', Size(270, 330)),
+    ('wallpaper', Size(460, 340)),
+  ]) {
+    testWidgets('вид «$mode»: рисуется без ошибок в своём размере', (tester) async {
+      final m = model();
+      m.s['ui_mode'] = mode;
+      await pump(tester, m, size);
+      expect(tester.takeException(), isNull);
+      switch (mode) {
+        case 'ribbon':
+          // дела без времени с оценкой — пунктиром в окна, без оценки — в карман
+          expect(find.byWidgetPredicate((w) => w is Tooltip && (w.message ?? '').contains('время не назначено')), findsWidgets);
+          m.setSetting('ribbon_loose', 'pocket');
+          await tester.pumpAndSettle();
+          expect(find.byWidgetPredicate((w) => w is Tooltip && (w.message ?? '').startsWith('Без времени:')), findsOneWidget);
+        case 'sticker':
+          await tester.tap(find.textContaining('Купить билеты в Казань'));
+          await tester.pumpAndSettle();
+          expect(m.findTask('d')!['done'], isTrue);
+        case 'week':
+          final before = m.selected;
+          await tester.tap(find.text(wdShort[(wd(before) + 1) % 7]));
+          await tester.pumpAndSettle();
+          expect(m.selected, isNot(before));
+        case 'wallpaper':
+          expect(find.textContaining('Квартальный отчёт'), findsOneWidget);
+        case 'islands':
+          expect(find.textContaining(':'), findsWidgets);
+      }
+      expect(tester.takeException(), isNull);
+      await tester.pump(const Duration(seconds: 10));
+      m.dispose();
+    });
+  }
 }

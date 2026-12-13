@@ -137,6 +137,53 @@ List<int> icoFromPng(List<int> png, int size) {
   return b..addAll(png);
 }
 
+/// Как выглядит панель на рабочем столе. widget и window — прежние; остальные — компактные виды.
+const uiModes = {
+  'widget': 'Виджет',
+  'window': 'Обычное окно',
+  'ribbon': 'Лента у края',
+  'islands': 'Островки',
+  'week': 'Мини-неделя',
+  'sticker': 'Бумажный стикер',
+  'wallpaper': 'Прямо на обоях',
+};
+
+/// Островки: каждый — своё маленькое окно (отдельный процесс, как откреплённый блок).
+const islandKeys = {'isl:next': 'Ближайшее', 'isl:count': 'Дела дня', 'isl:pomo': 'Помидор', 'isl:note': 'Заметка'};
+
+/// «09:30» → минуты от полуночи; null, если не время.
+int? hmMinutes(String? hm) {
+  final mt = hm == null ? null : RegExp(r'^(\d{1,2}):(\d{2})').firstMatch(hm);
+  return mt == null ? null : int.parse(mt[1]!) * 60 + int.parse(mt[2]!);
+}
+
+/// Дела без времени — в свободные окна дня: по порядку, в первое окно после [from], куда влезает оценка.
+/// [busy] — занятые отрезки (минуты). Возвращает начало для каждого поставленного; не влезшие — null.
+List<int?> planIntoGaps(List<int> lengths, List<(int, int)> busy, int from, int dayEnd) {
+  final taken = [...busy]..sort((a, b) => a.$1.compareTo(b.$1));
+  final out = <int?>[];
+  for (final len in lengths) {
+    if (len <= 0) {
+      out.add(null);
+      continue;
+    }
+    var at = ((from + 4) ~/ 5) * 5; // с ближайших «круглых» пяти минут
+    for (final (a, b) in taken) {
+      if (at + len <= a) break;
+      if (b > at) at = b;
+    }
+    if (at + len > dayEnd) {
+      out.add(null);
+      continue;
+    }
+    out.add(at);
+    taken
+      ..add((at, at + len))
+      ..sort((a, b) => a.$1.compareTo(b.$1));
+  }
+  return out;
+}
+
 /// Выпуск для карточки «Что нового»: меняется вместе со списком изменений в panel.dart.
 const whatsNewId = '2.1';
 const remindBefore = 10; // минут до задачи со временем

@@ -63,7 +63,7 @@ class SettingsDialog extends StatelessWidget {
 
     final layer = '${s['ui_layer'] ?? 'normal'}';
     final sections = <_Section>[
-      _Section('Вид', 'Вид', 'оформление тема виджет окно слой поверх ярлыки фон акрил слюда прозрачность масштаб компактно gtd шрифт отступ метки', [
+      _Section('Вид', 'Вид', 'оформление тема виджет окно лента островки неделя стикер обои слой поверх ярлыки фон акрил слюда прозрачность масштаб компактно gtd шрифт отступ метки', [
         Text('Оформление', style: T.small),
         const SizedBox(height: 4),
         Wrap(children: [
@@ -74,10 +74,17 @@ class SettingsDialog extends StatelessWidget {
           Text('Как показывать панель', style: T.small),
           const SizedBox(height: 4),
           Wrap(children: [
-            Pill('Виджет на рабочем столе', s['ui_mode'] != 'window', () => desk?.setMode('widget')),
-            Pill('Обычное окно', s['ui_mode'] == 'window', () => desk?.setMode('window')),
+            for (final e in uiModes.entries)
+              Pill(e.value, (s['ui_mode'] ?? 'widget') == e.key, () => desk?.setMode(e.key)),
           ]),
-          Text('При переключении панель перезапустится.', style: T.tiny.copyWith(color: C.faint)),
+          if (_modeHints[s['ui_mode'] ?? 'widget'] case final hint?) Text(hint, style: T.tiny.copyWith(color: C.muted)),
+          if (s['ui_mode'] == 'ribbon')
+            Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
+              Text('Дела без времени: ', style: T.small),
+              Pill('в свободные окна', s['ribbon_loose'] != 'pocket', () => m.setSetting('ribbon_loose', 'gaps')),
+              Pill('в карман', s['ribbon_loose'] == 'pocket', () => m.setSetting('ribbon_loose', 'pocket')),
+            ]),
+          Text('При переключении панель перезапустится. В любом виде правый щелчок открывает меню с выбором вида.', style: T.tiny.copyWith(color: C.faint)),
           const SizedBox(height: 8),
           Text('Где держать', style: T.small),
           const SizedBox(height: 4),
@@ -227,6 +234,14 @@ class SettingsDialog extends StatelessWidget {
     return sections;
   }
 }
+
+const _modeHints = {
+  'ribbon': 'Узкая лента дня у края экрана. Кнопка « сверху раскрывает обычную панель.',
+  'islands': 'Часы и отдельные плашки: ближайшее, дела, помидор, заметка. Каждую можно перетащить или убрать.',
+  'week': 'Семь столбиков недели и дела выбранного дня. Задачу можно перетащить на другой день.',
+  'sticker': 'Жёлтый стикер с делами дня. Галочки ставятся щелчком.',
+  'wallpaper': 'Часы и три дела прямо на обоях, без фона. Щелчки проходят на рабочий стол; с зажатым Ctrl — в панель.',
+};
 
 /// Раздел настроек: вкладка, заголовок и слова для поиска.
 class _Section {

@@ -29,6 +29,7 @@ Future<bool> setBackdrop(String kind, {required Color tint, required bool dark})
   final effect = switch (kind) {
     'acrylic' => WindowEffect.acrylic,
     'mica' => WindowEffect.mica,
+    'transparent' => WindowEffect.transparent,
     _ => WindowEffect.disabled,
   };
   await Window.setEffect(effect: effect, color: tint, dark: dark);
