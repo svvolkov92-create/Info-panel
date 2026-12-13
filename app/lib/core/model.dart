@@ -1744,8 +1744,9 @@ class PanelModel extends ChangeNotifier {
   int movedCount(Json t) => ((t['moves'] as num?) ?? 0).toInt() + ((t['carries'] as num?) ?? 0).toInt();
 
   /// Долгожители: открытые задачи, перенесённые 3 раза и больше; чаще переносимые — первыми.
+  /// Отложенные в «Когда-нибудь» уже решены — их здесь нет.
   List<Json> longLivers() => stableSorted(
-        <Json>[for (final t in tasks) if ((t as Json)['done'] != true && movedCount(t) >= 3) t],
+        <Json>[for (final t in tasks) if ((t as Json)['done'] != true && t['list'] != 'someday' && movedCount(t) >= 3) t],
         (a, b) => movedCount(b) - movedCount(a),
       );
 

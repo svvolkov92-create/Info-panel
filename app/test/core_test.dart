@@ -711,6 +711,8 @@ void main() {
         ],
       });
       expect([for (final t in m.longLivers()) t['id']], ['b', 'a']);
+      m.setList('b', 'someday');
+      expect([for (final t in m.longLivers()) t['id']], ['a']); // отложенное — уже решено
       expect(m.ageDays(m.findTask('a')!), 10);
       expect(m.ageDays(m.findTask('b')!), isNull);
     });
