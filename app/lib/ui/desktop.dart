@@ -82,6 +82,11 @@ class DesktopWindow with WindowListener {
     });
     windowManager.addListener(this);
     await windowManager.setPreventClose(true);
+    if (mode == 'islands' && !islandKeys.keys.any(m.isDetached)) {
+      // островков нет (вид включили впервые или убрали все) — поставить столбиком под часами
+      final b = await windowManager.getBounds();
+      m.setIslands(true, left: b.left, top: b.bottom + 10);
+    }
     if (mode == 'wallpaper') {
       await _passThrough(true); // на обоях щелчки идут на рабочий стол; с Ctrl — в панель
     } else if (m.s['click_through'] == true && !isBlock) {

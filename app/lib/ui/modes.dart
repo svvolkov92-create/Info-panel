@@ -147,7 +147,20 @@ class _Ribbon extends StatelessWidget {
     ];
     final gaps = m.s['ribbon_loose'] != 'pocket';
     final dayEnd = 21 * 60;
-    final starts = gaps ? planIntoGaps([for (final t in loose) lenOf(t)], busy, nowMin, dayEnd) : List<int?>.filled(loose.length, null);
+    // раньше начала рабочего дня (8:00) дела без времени не ставим — ночью они встали бы на 4 утра
+    final starts = gaps ? planIntoGaps([for (final t in loose) lenOf(t)], busy, math.max(nowMin, 8 * 60), dayEnd) : List<int?>.filled(loose.length, null);
+    // пересекающиеся задачи со временем — в две дорожки, чтобы не лежали друг на друге
+    final laneOf = <Json, int>{};
+    var lane0End = -1;
+    for (final t in [...timed]..sort((a, b) => hmMinutes(a['time'] as String)!.compareTo(hmMinutes(b['time'] as String)!))) {
+      final s0 = hmMinutes(t['time'] as String)!;
+      if (s0 >= lane0End) {
+        laneOf[t] = 0;
+        lane0End = s0 + math.max(15, lenOf(t));
+      } else {
+        laneOf[t] = 1;
+      }
+    }
     final ghosts = [for (var i = 0; i < loose.length; i++) if (starts[i] != null) (loose[i], starts[i]!)];
     final pocket = [for (var i = 0; i < loose.length; i++) if (starts[i] == null) loose[i]];
     var from = 8 * 60, to = dayEnd;
@@ -190,10 +203,11 @@ class _Ribbon extends StatelessWidget {
               double y(int min) => (min - from) / (to - from) * h;
               const label = 20.0;
               final lane = w - label - 2;
-              Widget block(int s, int e, {required Color color, required String tip, bool done = false, bool ghost = false, bool meeting = false, String? id}) {
+              Widget block(int s, int e,
+                  {required Color color, required String tip, bool done = false, bool ghost = false, bool meeting = false, String? id, int track = 0}) {
                 final top = y(s), height = math.max(ghost ? 8.0 : 10.0, y(e) - y(s) - 1);
-                final left = label + (meeting ? lane * 0.62 : 0);
-                final width = meeting ? lane * 0.38 : lane * 0.6;
+                final left = label + (meeting ? lane * 0.62 : lane * 0.3 * track);
+                final width = meeting ? lane * 0.38 : lane * (track == 0 && !laneOf.containsValue(1) ? 0.6 : 0.3) - 1;
                 final box = Container(
                   decoration: BoxDecoration(
                     color: ghost ? color.withValues(alpha: 0.18) : (meeting ? color.withValues(alpha: 0.22) : color.withValues(alpha: done ? 0.3 : 0.85)),
@@ -245,7 +259,7 @@ class _Ribbon extends StatelessWidget {
                       color: C.rest, meeting: true, tip: '${mt.title}\n${mt.start}${mt.end != null ? '–${mt.end}' : ''} · встреча'),
                 for (final t in timed)
                   block(hmMinutes(t['time'] as String)!, hmMinutes(t['time'] as String)! + math.max(15, lenOf(t)),
-                      color: tagColorOf(t), done: t['done'] == true, id: t['id'] as String,
+                      color: tagColorOf(t), done: t['done'] == true, id: t['id'] as String, track: laneOf[t] ?? 0,
                       tip: '${t['text']}\n${t['time']}${lenOf(t) > 0 ? ' · ${fmtEst(lenOf(t))}' : ''}'),
                 for (final (t, s) in ghosts)
                   block(s, s + lenOf(t), color: tagColorOf(t), ghost: true, id: t['id'] as String,
