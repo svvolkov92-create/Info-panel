@@ -84,8 +84,11 @@ class DesktopWindow with WindowListener {
     await windowManager.setPreventClose(true);
     if (mode == 'islands' && !islandKeys.keys.any(m.isDetached)) {
       // островков нет (вид включили впервые или убрали все) — поставить столбиком под часами
+      // столбиком под часами; места окна ещё может не быть — тогда у правого края экрана
       final b = await windowManager.getBounds();
-      m.setIslands(true, left: b.left, top: b.bottom + 10);
+      final screen = await _screenOf(b.center);
+      final stored = _storedBounds != null;
+      m.setIslands(true, left: stored ? b.left : screen.right - 256, top: (stored ? b.bottom : screen.top + 126) + 10);
     }
     if (mode == 'wallpaper') {
       await _passThrough(true); // на обоях щелчки идут на рабочий стол; с Ctrl — в панель

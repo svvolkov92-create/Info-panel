@@ -368,7 +368,9 @@ class _HomeState extends State<Home> {
         backgroundColor: _mode == 'wallpaper' ? Colors.transparent : C.window,
         body: Stack(children: [
           Positioned.fill(child: desk != null && desk.isBlock ? BlockWindowView(desk: desk) : modeView(_mode, desk)),
-          if (desk != null && desk.widgetMode) Positioned.fill(child: ResizeGrips(desk: desk)),
+          // у островков уголки размера не нужны: плашки маленькие и размер у них свой
+          if (desk != null && desk.widgetMode && desk.mode != 'islands' && !(desk.blockKey?.startsWith('isl:') ?? false))
+            Positioned.fill(child: ResizeGrips(desk: desk)),
           Positioned.fill(child: Toasts(onOpen: (id) => widget.actions.openCard(context, id))),
         ]),
       ),
