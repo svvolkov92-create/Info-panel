@@ -4,25 +4,56 @@ import '../core/core.dart';
 import '../core/model.dart';
 import '../core/storage.dart';
 import 'desktop.dart';
+import 'modes.dart' show IslandView, modeView;
 import 'panel.dart' show PanelView;
 import 'scope.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
 /// Все настройки в одном окне: вид, блоки, помодоро, планирование.
-class SettingsDialog extends StatelessWidget {
+class SettingsDialog extends StatefulWidget {
   const SettingsDialog({super.key, this.desk});
   final DesktopWindow? desk;
 
+  /// Для тестов: показать выбор вида и вне ПК.
+  @visibleForTesting
+  static bool forceModes = false;
+
+  @override
+  State<SettingsDialog> createState() => _SettingsDialogState();
+}
+
+class _SettingsDialogState extends State<SettingsDialog> {
+  /// Выбранный, но ещё не принятый вид панели: пока он есть, предпросмотр показывает его.
+  final pendingMode = ValueNotifier<String?>(null);
+
+  @override
+  void dispose() {
+    pendingMode.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable: Scope.of(context).m,
-        builder: (context, _) => _SettingsFrame(sections: _sections(context)),
+        listenable: Listenable.merge([Scope.of(context).m, pendingMode]),
+        builder: (context, _) => _SettingsFrame(sections: _sections(context), pendingMode: pendingMode.value),
       );
 
   List<_Section> _sections(BuildContext context) {
     final m = Scope.of(context).m;
     final s = m.s;
+    final desk = widget.desk;
+    final curMode = '${s['ui_mode'] ?? 'widget'}';
+    final pending = pendingMode.value;
+    final chosenMode = pending ?? curMode;
+    void acceptMode() {
+      pendingMode.value = null;
+      if (desk != null) {
+        desk.setMode(chosenMode); // перезапуск в новом виде
+      } else {
+        m.setSetting('ui_mode', chosenMode);
+      }
+    }
     double numOf(String k, double d) => ((s[k] as num?) ?? d).toDouble();
 
     Widget slider(String label, double value, double min, double max, int div, String text, void Function(double) set) => Column(
@@ -103,22 +134,42 @@ class SettingsDialog extends StatelessWidget {
             (v) => m.setSetting('task_gap', v.round())),
       ]),
       // ---- Вид и место на экране ----
-      if (isDesktop) ...[
+      if (isDesktop || SettingsDialog.forceModes)
         _Section('place', 'Вид панели', 'вид виджет окно лента островки неделя стикер обои режим', [
           Wrap(children: [
             for (final e in uiModes.entries)
-              Pill(e.value, (s['ui_mode'] ?? 'widget') == e.key, () => desk?.setMode(e.key)),
+              // выбор только показывает вид в предпросмотре; включается он кнопкой «Принять»
+              Pill(e.value, chosenMode == e.key, () => pendingMode.value = e.key == curMode ? null : e.key),
           ]),
-          if (_modeHints[s['ui_mode'] ?? 'widget'] case final hint?) Text(hint, style: T.tiny.copyWith(color: C.muted)),
-          if (s['ui_mode'] == 'ribbon')
+          if (_modeHints[chosenMode] case final hint?) Text(hint, style: T.tiny.copyWith(color: C.muted)),
+          if (chosenMode == 'ribbon')
             Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
               Text('Дела без времени: ', style: T.small),
               Pill('в свободные окна', s['ribbon_loose'] != 'pocket', () => m.setSetting('ribbon_loose', 'gaps')),
               Pill('в карман', s['ribbon_loose'] == 'pocket', () => m.setSetting('ribbon_loose', 'pocket')),
             ]),
-          Text('При переключении панель перезапустится. В любом виде правый щелчок открывает меню с выбором вида.', style: T.tiny.copyWith(color: C.faint)),
+          if (pending != null) ...[
+            const _InlineModePreview(),
+            const SizedBox(height: 6),
+            Row(children: [
+              Expanded(
+                child: Text('Сейчас: «${uiModes[curMode] ?? curMode}». После «Принять» панель перезапустится в виде «${uiModes[pending]}».',
+                    style: T.tiny.copyWith(color: C.muted)),
+              ),
+              Btn('Отмена', () => pendingMode.value = null, color: C.muted),
+              const SizedBox(width: 4),
+              FilledButton(
+                onPressed: acceptMode,
+                style: FilledButton.styleFrom(backgroundColor: C.accent, visualDensity: VisualDensity.compact),
+                child: const Text('Принять'),
+              ),
+            ]),
+          ] else
+            Text('Выбранный вид сначала появится в предпросмотре и включится кнопкой «Принять». В любом виде правый щелчок открывает меню с выбором вида.',
+                style: T.tiny.copyWith(color: C.faint)),
           const SizedBox(height: 8),
         ]),
+      if (isDesktop) ...[
         _Section('place', 'Где держать', 'слой поверх под окнами ярлыки сквозные щелчки клики мышь ctrl', [
           Wrap(children: [
             Pill('Под ярлыками', layer == 'desktop', () => desk?.setLayer('desktop')),
@@ -289,8 +340,9 @@ Color _topicColor(int i) => C.tags[i % C.tags.length];
 /// Окно настроек: слева блоки-темы, посередине настройки выбранного блока, справа — живая панель.
 /// Поиск сверху ищет по всем блокам и показывает найденное с заголовками блоков.
 class _SettingsFrame extends StatefulWidget {
-  const _SettingsFrame({required this.sections});
+  const _SettingsFrame({required this.sections, this.pendingMode});
   final List<_Section> sections;
+  final String? pendingMode;
 
   @override
   State<_SettingsFrame> createState() => _SettingsFrameState();
@@ -354,7 +406,22 @@ class _SettingsFrameState extends State<_SettingsFrame> {
   }
 
   /// Уменьшенная настоящая панель: меняется сразу вместе с настройками.
-  Widget _preview(bool affects) => Container(
+  /// Выбранный, но не принятый вид показывается здесь же — вместо текущего.
+  Widget _preview(bool affects) {
+    final pending = widget.pendingMode;
+    if (pending != null) {
+      return Container(
+        padding: const EdgeInsets.all(12),
+        color: C.window,
+        child: Column(children: [
+          Expanded(child: _ModePreview(pending)),
+          const SizedBox(height: 6),
+          Text('так будет выглядеть «${uiModes[pending]}» — включится после «Принять»',
+              style: T.tiny.copyWith(color: C.accent), textAlign: TextAlign.center),
+        ]),
+      );
+    }
+    return Container(
         padding: const EdgeInsets.all(12),
         color: C.window,
         child: Column(children: [
@@ -380,6 +447,7 @@ class _SettingsFrameState extends State<_SettingsFrame> {
               style: T.tiny.copyWith(color: C.faint), textAlign: TextAlign.center),
         ]),
       );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -413,7 +481,7 @@ class _SettingsFrameState extends State<_SettingsFrame> {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 940, maxHeight: 780, minHeight: 460),
         child: LayoutBuilder(builder: (context, c) {
-          final wide = c.maxWidth >= 620, preview = c.maxWidth >= 820;
+          final wide = c.maxWidth >= 620, preview = c.maxWidth >= _previewWidth;
           return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 10, 8, 6),
@@ -442,7 +510,7 @@ class _SettingsFrameState extends State<_SettingsFrame> {
                       Expanded(child: content),
                       if (preview) ...[
                         VerticalDivider(width: 1, color: C.faint.withValues(alpha: 0.4)),
-                        SizedBox(width: 250, child: _preview(searching || cur.$6)),
+                        SizedBox(width: 250, child: _preview(searching || cur.$6 || widget.pendingMode != null)),
                       ],
                     ])
                   : content,
@@ -451,6 +519,64 @@ class _SettingsFrameState extends State<_SettingsFrame> {
         }),
       ),
     );
+  }
+}
+
+/// С какой ширины окна настроек справа есть колонка предпросмотра.
+const _previewWidth = 820.0;
+
+/// Уменьшенная копия панели в выбранном виде — тем же кодом, что рисует настоящий вид.
+class _ModePreview extends StatelessWidget {
+  const _ModePreview(this.mode);
+  final String mode;
+
+  @override
+  Widget build(BuildContext context) {
+    final islands = mode == 'islands';
+    final size = islands
+        ? const Size(240, 5 * 104)
+        : DesktopWindow.compactSize[mode] ?? (mode == 'window' ? const Size(980, 760) : const Size(340, 760));
+    Widget view = islands
+        ? Column(children: [
+            for (final k in ['clock', ...islandKeys.keys])
+              Padding(padding: const EdgeInsets.only(bottom: 6), child: SizedBox(height: 98, child: IslandView(island: k))),
+          ])
+        : modeView(mode, null);
+    if (mode == 'wallpaper') {
+      // вид «обои» прозрачный — показываем его поверх условных обоев
+      view = DecoratedBox(
+        decoration: const BoxDecoration(gradient: LinearGradient(colors: [Color(0xFF2E4A62), Color(0xFF6B8F71)], begin: Alignment.topLeft, end: Alignment.bottomRight)),
+        child: view,
+      );
+    }
+    return IgnorePointer(
+      child: ExcludeFocus(
+        child: FittedBox(
+          alignment: Alignment.topCenter,
+          child: Container(
+            width: size.width,
+            height: size.height,
+            decoration: BoxDecoration(border: Border.all(color: C.accent.withValues(alpha: 0.6)), borderRadius: BorderRadius.circular(10)),
+            clipBehavior: Clip.antiAlias,
+            child: view,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Если окно настроек узкое и колонки предпросмотра нет — тот же предпросмотр прямо под выбором вида.
+class _InlineModePreview extends StatelessWidget {
+  const _InlineModePreview();
+
+  @override
+  Widget build(BuildContext context) {
+    final frame = context.findAncestorWidgetOfExactType<_SettingsFrame>();
+    final mode = frame?.pendingMode;
+    // ширина диалога = ширина экрана минус поля (insetPadding 10 с каждой стороны), но не больше 940
+    if (mode == null || MediaQuery.sizeOf(context).width - 20 >= _previewWidth) return const SizedBox.shrink();
+    return Padding(padding: const EdgeInsets.only(top: 6), child: SizedBox(height: 240, child: _ModePreview(mode)));
   }
 }
 

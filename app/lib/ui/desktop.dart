@@ -36,7 +36,7 @@ class DesktopWindow with WindowListener {
 
   String get _boundsKey => switch (mode) { 'window' => 'ui_bounds_window', 'widget' || 'block' => 'ui_bounds', final x => 'ui_bounds_$x' };
 
-  static const _compactSize = {
+  static const compactSize = {
     'ribbon': Size(150, 760), 'islands': Size(240, 110), 'week': Size(330, 430), 'sticker': Size(270, 330), 'wallpaper': Size(460, 340),
   };
 
@@ -65,7 +65,7 @@ class DesktopWindow with WindowListener {
     await initBackdrop();
     final widget = widgetMode;
     final options = WindowOptions(
-      size: isBlock ? const Size(320, 380) : (_compactSize[mode] ?? (widget ? const Size(340, 860) : const Size(980, 760))),
+      size: isBlock ? const Size(320, 380) : (compactSize[mode] ?? (widget ? const Size(340, 860) : const Size(980, 760))),
       minimumSize: isBlock ? const Size(30, 30) : (compact ? const Size(140, 80) : const Size(240, 240)),
       skipTaskbar: widget,
       titleBarStyle: widget ? TitleBarStyle.hidden : TitleBarStyle.normal,

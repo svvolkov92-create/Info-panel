@@ -5,6 +5,7 @@ import 'package:desktop_panel/core/model.dart';
 import 'package:desktop_panel/core/notes.dart';
 import 'package:desktop_panel/core/storage.dart';
 import 'package:desktop_panel/ui/app.dart';
+import 'package:desktop_panel/ui/settings.dart';
 import 'package:desktop_panel/ui/theme.dart';
 import 'package:desktop_panel/ui/widgets.dart';
 import 'package:flutter/material.dart';
@@ -445,6 +446,51 @@ void main() {
     await tester.pump(const Duration(seconds: 10));
     m.dispose();
   });
+
+  for (final size in const [Size(1280, 820), Size(700, 820)]) {
+    testWidgets('настройки ${size.width.round()}px: другой вид сначала в предпросмотре, включается по «Принять»', (tester) async {
+      SettingsDialog.forceModes = true;
+      addTearDown(() => SettingsDialog.forceModes = false);
+      final m = model();
+      await pump(tester, m, size);
+      await tester.tap(find.byTooltip('Меню'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Настройки…').last);
+      await tester.pumpAndSettle();
+      Finder inDialog(String t) => find.descendant(of: find.byType(Dialog), matching: find.text(t)).first;
+      await tester.tap(inDialog('Вид и место на экране'));
+      await tester.pumpAndSettle();
+      expect(find.text('Принять'), findsNothing);
+      for (final mode in ['ribbon', 'islands', 'week', 'sticker', 'wallpaper', 'window']) {
+        await tester.tap(inDialog(uiModes[mode]!));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: mode);
+        expect(find.text('Принять'), findsOneWidget, reason: mode);
+        expect(m.s['ui_mode'] ?? 'widget', 'widget', reason: 'выбор вида сам по себе ничего не включает: $mode');
+      }
+      // выбрать текущий вид — то же, что отменить
+      await tester.tap(inDialog(uiModes['widget']!));
+      await tester.pumpAndSettle();
+      expect(find.text('Принять'), findsNothing);
+      await tester.tap(inDialog(uiModes['sticker']!));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Отмена'));
+      await tester.pumpAndSettle();
+      expect(find.text('Принять'), findsNothing);
+      expect(m.s['ui_mode'] ?? 'widget', 'widget');
+      await tester.tap(inDialog(uiModes['week']!));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Принять'));
+      await tester.pumpAndSettle();
+      expect(m.s['ui_mode'], 'week');
+      expect(find.text('Принять'), findsNothing);
+      await tester.tap(find.byTooltip('Закрыть (Esc)'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await tester.pump(const Duration(seconds: 10));
+      m.dispose();
+    });
+  }
 
   testWidgets('день по часам: шкала, накладки, ближайшее под часами', (tester) async {
     final m = model();
