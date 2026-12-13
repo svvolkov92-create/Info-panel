@@ -379,6 +379,9 @@ class _HomeState extends State<Home> {
 }
 
 /// Окна и диалоги. У виджета на время окна площадь раздвигается (DesktopWindow.withRoom).
+/// Сколько окон (диалогов) открыто сейчас — для самопроверки.
+final openDialogs = ValueNotifier<int>(0);
+
 class AppActions implements PanelActions {
   AppActions(this.m, this.desk, [this.multi]);
   final PanelModel m;
@@ -406,10 +409,18 @@ class AppActions implements PanelActions {
   void attachBlock(String key) => m.attachBlock(key);
 
   Future<T?> _show<T>(BuildContext context, Size need, Widget Function() child) {
-    Future<T?> open() => showDialog<T>(
+    Future<T?> open() async {
+      openDialogs.value++;
+      try {
+        return await showDialog<T>(
           context: context,
           builder: (_) => ListenableBuilder(listenable: m, builder: (_, __) => child()),
         );
+      } finally {
+        openDialogs.value--;
+      }
+    }
+
     return desk != null ? desk!.withRoom<T>(need, open) : open();
   }
 

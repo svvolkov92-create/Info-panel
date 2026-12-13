@@ -2,10 +2,14 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:window_manager/window_manager.dart';
+
+
 import 'core/core.dart';
 import 'core/model.dart';
 import 'core/notes.dart';
 import 'ui/blocks_proc.dart';
+import 'ui/app.dart' show openDialogs;
 import 'ui/desktop.dart';
 import 'ui/system.dart';
 
@@ -88,6 +92,19 @@ Future<void> runSmoke(String out, PanelModel m, DesktopWindow desk, BlockWindows
       step('окно блока закрылось с кодом $code');
       await Future<void>.delayed(const Duration(seconds: 1));
     }
+    // настройки из виджета: окно должно открыться и остаться открытым
+    final logFile = File(m.storage.logPath);
+    final logBefore = logFile.existsSync() ? logFile.readAsStringSync().length : 0;
+    final before = await windowManager.getBounds();
+    sys.onSettings?.call();
+    await Future<void>.delayed(const Duration(seconds: 3));
+    r['settings_open'] = openDialogs.value;
+    r['settings_width'] = (await windowManager.getBounds()).width.round();
+    await Future<void>.delayed(const Duration(seconds: 3));
+    r['settings_still_open'] = openDialogs.value;
+    final logNow = logFile.existsSync() ? logFile.readAsStringSync() : '';
+    r['settings_log'] = logNow.length > logBefore ? logNow.substring(logBefore) : '';
+    step('настройки: открыто ${r['settings_open']}, через 6 с ${r['settings_still_open']}, ширина ${before.width.round()} → ${r['settings_width']}');
   } catch (e, st) {
     r['error'] = '$e\n$st';
   }
